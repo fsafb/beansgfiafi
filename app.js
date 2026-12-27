@@ -287,9 +287,6 @@ pops.forEach(b => b.addEventListener('click', () => openPop(b))); addEventListen
 $('full').hidden = !document.fullscreenEnabled; $('full').addEventListener('click', () => { (document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen())?.catch(() => { $('full').hidden = true; }); });
 new ResizeObserver(() => $('stage').style.setProperty('--under', $('top').offsetHeight + 20 + 'px')).observe($('top'));     // camera buttons sit under the message on narrow windows
 
-/* No right-click menu and no shortcuts for the console. That only keeps curious people out, the real protection is on the server */
-addEventListener('contextmenu', e => { if (!e.target.closest?.('input,textarea')) e.preventDefault(); });
-addEventListener('keydown', e => { const c = e.code; if (c === 'F12' || (e.ctrlKey || e.metaKey) && (c === 'KeyU' || (e.shiftKey || e.altKey) && ['KeyI', 'KeyJ', 'KeyC', 'KeyK'].includes(c))) e.preventDefault(); }, true);
 addEventListener('hashchange', () => { if (location.hash === '#owner') location.reload(); });
 
 function onlyKnown() { if (PHONE && !S.hand) { S.hand = true; S.perf = 'phone'; } for (const k in PICK) if (!has(PICK[k][1], S[k])) S[k] = FIRST[k]; if (!views.some(b => b.dataset.view === S.view)) S.view = 'cabin'; S.vol = clamp(S.vol, 0, 100, 0); }      // settings that don't exist fall back to the standard

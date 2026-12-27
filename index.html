@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bean Air</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; frame-src https://www.google.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebaseio.com https://www.google.com/recaptcha/; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="description" content="A study timer in a cute little plane.">
+<meta property="og:title" content="Bean Air">
+<meta property="og:description" content="A study timer in a cute little plane.">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:"Baloo 2";font-weight:600;font-display:swap;src:url(fonts/baloo-2-600.woff2) format("woff2")}
+@font-face{font-family:"Baloo 2";font-weight:800;font-display:swap;src:url(fonts/baloo-2-800.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:600;font-display:swap;src:url(fonts/nunito-600.woff2) format("woff2")}
+@font-face{font-family:"Nunito";font-weight:800;font-display:swap;src:url(fonts/nunito-800.woff2) format("woff2")}
+/* layout idea: the cabin fills the screen; the timer card sits in one corner, small tools in the others */
+:root{color-scheme:dark;--night:#0a1030;--panel:rgba(18,26,54,.93);--field:#0d1430;--edge:#3a4b78;--ink:#f3f6ff;--muted:#b2bfdd;--sign:#ffb938;--bean:#d98a55;
+--display:"Baloo 2","Trebuchet MS",sans-serif;--body:"Nunito","Segoe UI",sans-serif;--under:62px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--night);color:var(--ink);font:600 15px/1.4 var(--body);overflow:hidden;user-select:none;-webkit-user-select:none}
+button,input,select{font:inherit;color:inherit}
+input{user-select:text;-webkit-user-select:text}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sign);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<link rel="stylesheet" href="store.css">
+<style>
+#stage{position:relative;width:100%;height:100%;min-height:300px;overflow:hidden}
+#cabin{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;transition:opacity .2s}
+#cabin:active{cursor:grabbing}
+#nogl{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--muted)}
+.glass{background:var(--panel);border-radius:16px}
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#top>*{pointer-events:auto}
+#msg{margin:0;padding:9px 15px;max-width:min(52%,440px)}
+#tools{display:flex;gap:4px;padding:4px}
+#tools button,#views button{background:none;border:0;border-radius:12px;padding:6px 12px;color:var(--muted);font-weight:800;white-space:nowrap}
+#tools button:hover,#views button:hover{color:var(--ink)}
+#tools button[aria-expanded=true],#views button[aria-pressed=true]{background:var(--ink);color:#18213f}
+#views{position:absolute;left:12px;bottom:12px;display:flex;gap:2px;padding:4px}
+.sheet{position:absolute;left:0;top:0;bottom:0;width:min(348px,100%);background:#111a3a;overflow-y:auto;padding:18px 20px 28px;z-index:2;overscroll-behavior:contain}
+.sheet header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.sheet h2{font:800 24px/1.2 var(--display);margin:0}
+.sheet h3{font:800 17px/1.2 var(--display);margin:22px 0 2px}
+.sheet header+h3{margin-top:12px}
+.sheet p{margin:8px 0;color:var(--muted);font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.sheet .row,.sheet fieldset{min-height:44px;padding:9px 0;border:0;border-top:1px solid #26325c;margin:0}
+.sheet h3+*{border-top:0}
+.sheet .row small,.sheet li small{display:block;color:var(--muted);font-size:13px}
+.sheet input[type=range]{width:150px}
+.plain{background:#26325c;border:0;border-radius:8px;padding:8px 14px;font-weight:800;white-space:nowrap}
+.plain:hover{background:#33436f}
+.seg legend{float:left;width:100%;padding:0;margin-bottom:7px}
+.seg div{clear:both}
+.seg div{display:flex;border:1px solid var(--edge);border-radius:9px;overflow:hidden}
+.seg label{flex:1 1 auto;text-align:center;padding:7px 4px;font-size:14px;color:var(--muted);cursor:pointer;position:relative}
+.seg label+label{border-left:1px solid var(--edge)}
+.seg label:hover{color:var(--ink)}
+.seg input,.dots input,#lookStyle input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg label:has(:checked){background:var(--ink);color:#18213f;font-weight:800}
+.seg label:has(:focus-visible),.dots label:has(:focus-visible),#lookStyle label:has(:focus-visible){outline:3px solid var(--sign);outline-offset:-3px}
+select,input[type=number],input[type=text]{background:var(--field);border:2px solid var(--edge);border-radius:10px;padding:5px 8px}
+input[type=range]{accent-color:var(--ink)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
+.sheet .row input[type=checkbox]{appearance:none;flex:none;width:42px;height:24px;margin:0;border-radius:12px;background:#3a4570;position:relative;cursor:pointer}
+.sheet .row input[type=checkbox]::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .12s}
+.sheet .row input[type=checkbox]:checked{background:#4f9d6b}
+.sheet .row input[type=checkbox]:checked::before{transform:translateX(18px)}
+.sheet .row:has(:disabled){opacity:.45}
+#lookTop{display:grid;grid-template-columns:132px 1fr;gap:16px;align-items:start;padding-top:8px}
+#lookPic canvas{width:132px;height:132px;border-radius:14px;display:block}
+#lookSex.seg{display:flex;border:1px solid var(--edge);border-radius:9px;overflow:hidden}
+.dots{display:flex;flex-wrap:wrap;gap:7px}
+.dots label{position:relative;width:32px;height:32px;border-radius:50%;border:3px solid transparent;padding:2px;cursor:pointer}
+.dots span{display:block;width:100%;height:100%;border-radius:50%}
+.dots label:has(:checked){border-color:var(--ink)}
+#lookStyle{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:14px 0 4px}
+#lookStyle label{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:1;border:3px solid transparent;cursor:pointer}
+#lookStyle label:has(:checked){border-color:var(--ink)}
+#lookStyle canvas{width:100%;height:100%;display:block}
+#closet{display:flex;flex-wrap:wrap;gap:7px;padding-top:8px}
+#closet [aria-pressed=true]{background:var(--ink);color:#18213f}
+#hSettings{user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#codes li{display:flex;align-items:center;gap:8px;min-height:46px}#codes li span{flex:1;font-variant-numeric:tabular-nums}
+#codeError{margin:0 0 8px}#codeError:empty{display:none}
+#mates li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:46px;overflow-wrap:anywhere}
+#days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;height:84px;align-items:end;text-align:center;font-size:12px;color:var(--muted)}
+#days i{display:block;background:var(--sign);border-radius:5px 5px 2px 2px;min-height:3px;margin-bottom:4px}
+.list{margin:0;padding:0;list-style:none;display:grid;gap:5px}
+#trips li{display:grid;grid-template-columns:44px 1fr auto;gap:8px;font-size:14px;font-variant-numeric:tabular-nums}
+#trips span:first-child,#trips small{color:var(--muted)}
+#trips span:nth-child(2){overflow-wrap:anywhere}
+#trips small{display:block;font-size:12px}
+#bubble,#offer{position:absolute;transform:translate(-50%,-100%);background:#fff;color:#28304e;font-weight:800;border-radius:14px}
+#bubble{padding:7px 13px;pointer-events:none;width:max-content;max-width:min(250px,calc(100% - 24px));text-align:center;line-height:1.25}
+#bubble::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;background:#fff;transform:translateX(-50%) rotate(45deg);border-radius:2px}
+#offer{padding:12px 14px;border-radius:16px;z-index:1;width:max-content;max-width:calc(100% - 24px)}
+#pick{border:0;border-radius:16px;padding:20px;background:#fff;color:#28304e;width:min(300px,calc(100% - 24px))}
+#pick::backdrop{background:#0b1230b3}
+#pick form{display:grid;gap:10px}
+#pick label{font-weight:800}
+#pick p{margin:0;color:#b3261e;font-size:14px}
+#pick p:empty{display:none}
+#ask{border:0;border-radius:16px;padding:20px;background:#111a3a;color:var(--ink);width:min(380px,calc(100% - 24px))}
+#ask::backdrop{background:#0b1230b3}
+#ask h2{font:800 20px/1.2 var(--display);margin:0;overflow-wrap:anywhere}
+#ask p{color:var(--muted);overflow-wrap:anywhere}
+#ask select{width:100%;margin-bottom:14px}
+#ask .wide{width:100%;background:var(--field);border:2px solid var(--edge);border-radius:10px;padding:9px 10px;margin-bottom:14px}
+#pickId{margin-top:8px;width:100%}
+#names .row span{min-width:0;overflow-wrap:anywhere}
+#names .mid{flex:none}
+#wave{margin-top:8px}
+.btns2{display:flex;gap:8px;padding-bottom:12px}
+.copy{display:flex;gap:8px;margin:8px 0}
+.copy input{flex:1;min-width:0}
+.mid{width:150px;background:var(--field);border:2px solid var(--edge);border-radius:10px;padding:5px 8px}
+#pick input{background:#fff;color:#28304e;border-color:#aab4d0;padding:8px 10px}
+#pick button{border:0;border-radius:10px;padding:10px 16px;background:#28304e;color:#fff;font-weight:800}
+#gift{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;background:#fff;color:#28304e;border-radius:16px;padding:18px 22px;text-align:center;font-weight:800;width:min(270px,calc(100% - 24px))}
+#gift canvas{width:120px;height:120px;display:block;margin:0 auto}
+#gift p{margin:8px 0 14px;font-size:17px;overflow-wrap:anywhere}
+#gift div{display:flex;gap:8px;justify-content:center}
+#gift button{border:0;border-radius:10px;padding:10px 16px;background:#e4ebfa;color:#28304e;font-weight:800}
+#gift button:first-child{background:#d92f45;color:#fff}
+#offer p{margin:0 0 8px;text-align:center}#offer p:has(+:empty){margin:0}
+#offer div{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#offer button{border:0;border-radius:10px;padding:7px 12px;background:#e4ebfa;color:#28304e;font-weight:800}
+#offer button:hover{background:#ffcf59}
+</style>
+<div id="stage">
+  <canvas id="cabin" role="img" aria-label="3D airplane cabin with little passengers. Drag to look around."></canvas>
+  <p id="nogl">This browser could not start 3D graphics, so the cabin is hidden. The timer still works.</p>
+  <div id="bubble" hidden></div>
+  <div id="offer" hidden><p></p><div></div></div>
+  <div id="gift" role="dialog" aria-labelledby="giftText" hidden><canvas width="240" height="240" aria-hidden="true"></canvas><p id="giftText"></p><div><button type="button" id="giftYes">Take it</button><button type="button" id="giftNo">No, thanks</button></div></div>
+  <div id="shop" role="dialog" aria-label="Shop" hidden></div>
+  <dialog id="pick" aria-labelledby="pickName"><form method="dialog"><label id="pickName" for="newName">Username</label><input id="newName" type="text" maxlength="16" autocomplete="off" required><p id="pickError" role="alert"></p><button>Continue</button><button type="button" class="soft" id="pickId">I have an account ID</button></form></dialog>
+  <dialog id="ask" aria-labelledby="askTitle"><h2 id="askTitle"></h2><p id="askText"></p><div id="askMore"></div><div class="btns small"><button type="button" class="soft" id="askNo">Cancel</button><button type="button" id="askYes"></button></div></dialog>
+  <div id="top">
+    <p id="msg" class="glass" role="status">Boarding complete. Set your times and take off.</p>
+    <div id="tools" class="glass">
+      <button type="button" aria-expanded="false" aria-controls="popSettings">Settings</button>
+      <button type="button" aria-expanded="false" aria-controls="popFriends">Character</button>
+      <button type="button" aria-expanded="false" aria-controls="popLog">Logbook</button>
+      <button type="button" id="full">Full screen</button>
+    </div>
+  </div>
+  <section id="popSettings" class="sheet" aria-labelledby="hSettings" hidden>
+    <header><h2 id="hSettings">Settings</h2><button type="button" class="plain" data-close>Close</button></header>
+    <div id="ownerBox" hidden><h3>Your ID</h3><p>Paste this into Firebase under "owner". Then reload this page.</p><div class="copy"><input id="ownerId" type="text" readonly aria-label="Your ID"><button type="button" class="plain" id="copyId">Copy ID</button></div></div>
+    <div id="codeBox" hidden><h3 id="hCode">Code</h3><form class="copy"><input id="code" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-labelledby="hCode"><button class="plain">OK</button></form><p id="codeError" role="alert"></p><button type="button" class="plain" id="codeId">I have an account ID</button></div>
+    <h3 id="namesHead">Username</h3>
+    <div id="names"></div>
+    <div id="idBox" hidden>
+      <h3>Account ID</h3>
+      <div id="idMine"><p>With your ID you get your account back on another device. Anyone who has it can get into your account, so don't send it to anyone.</p>
+        <div class="copy"><input id="idText" type="text" readonly aria-label="Your account ID"><button type="button" class="plain" id="idShow"></button></div></div>
+      <div class="btns small"><button type="button" class="soft" id="idUse">Use another ID</button><button type="button" class="soft" id="idNew">Make a new ID</button></div>
+    </div>
+    <h3>Cabin</h3>
+    <fieldset class="seg" data-pick="seat"></fieldset>
+    <fieldset class="seg" data-pick="blind"></fieldset>
+    <fieldset class="seg" data-pick="screen"></fieldset>
+    <fieldset class="seg" data-pick="light"></fieldset>
+    <label class="row" for="lamp"><span>Little lamp<small>The attendant brings you one before midnight. It glows when it's dark.</small></span><input id="lamp" type="checkbox"></label>
+    <label class="row" for="blue"><span>Blue fog<small>Makes midnight dark blue.</small></span><input id="blue" type="checkbox"></label>
+    <div class="row" id="peekRow" hidden><span>Shop<small>Opens on breaks after 1.5 hours. Only you can look earlier.</small></span><button type="button" class="plain" id="peek">Look inside</button></div>
+    <h3>Sound</h3>
+    <fieldset class="seg" data-pick="sound"></fieldset>
+    <label class="row" for="vol"><span>Volume<small>The dong for breaks always stays loud.</small></span><input id="vol" type="range" min="0" max="100"></label>
+    <label class="row" for="little"><span>People and cabin sounds</span><input id="little" type="checkbox"></label>
+    <label class="row" for="music"><span>Music in the shop</span><input id="music" type="checkbox"></label>
+    <h3>Graphics</h3>
+    <label class="row" for="shader"><span>Shader</span><input id="shader" type="checkbox"></label>
+    <label class="row" for="beams"><span>Sunbeams</span><input id="beams" type="checkbox"></label>
+    <label class="row" for="blur"><span>Blurry background</span><input id="blur" type="checkbox"></label>
+    <h3 id="hPerf">Performance</h3>
+    <fieldset class="seg" data-pick="perf" aria-labelledby="hPerf"></fieldset>
+    <p id="perfText"></p>
+    <fieldset class="seg" data-pick="quality"></fieldset>
+    <fieldset class="seg" data-pick="fps"></fieldset>
+    <p>Auto keeps it smooth without switching effects off. While you study, it runs at 30 so the fan stays quiet.</p>
+    <p>Shop music: own song, played with FluidR3 GM by Frank Wen, CC BY 3.0.</p>
+  </section>
+  <section id="popFriends" class="sheet" aria-labelledby="hFriends" hidden>
+    <header><h2 id="hFriends">Character</h2><button type="button" class="plain" data-close>Close</button></header>
+    <h3 id="hLook" hidden>Your character</h3>
+    <div id="lookTop"><div id="lookPic" aria-hidden="true"></div><div><div id="lookSex" class="seg" role="radiogroup" aria-label="Boy or girl"></div><p>Skin</p><div id="lookSkin" class="dots" role="radiogroup" aria-label="Skin"></div></div></div>
+    <p id="lookHairName">Hair colour</p>
+    <div id="lookHair" class="dots" role="radiogroup" aria-labelledby="lookHairName"></div>
+    <div id="lookStyle" role="radiogroup" aria-label="Hairstyle"></div>
+    <div id="closetBox" hidden><h3>Your things</h3><div id="closet"></div></div>
+    <div id="crew" hidden>
+    <h3>On board</h3>
+    <p id="roomText"></p>
+    <ul id="mates" class="list"></ul>
+    <button type="button" id="wave" class="plain" hidden>Wave</button>
+    <div id="invite" hidden><h3>Codes</h3><p>A code lets one friend in and works once. They open Settings, press the word "Settings" at the top 5 times and type it in.</p><ul id="codes" class="list"></ul><button type="button" class="plain" id="newCode">New code</button></div>
+    </div>
+  </section>
+  <section id="popLog" class="sheet" aria-labelledby="hLog" hidden>
+    <header><h2 id="hLog">Logbook</h2><button type="button" class="plain" data-close>Close</button></header>
+    <h3>Today</h3>
+    <div class="row"><span>Studied</span><b id="today">0 min</b></div>
+    <ul id="subjects" class="list"></ul>
+    <h3 id="tripsHead">Today's flights</h3>
+    <ul id="trips" class="list"></ul>
+    <h3>Last 7 days</h3>
+    <div id="days" aria-label="Minutes studied in the last 7 days"></div>
+  </section>
+  <div id="views" class="glass" role="group" aria-label="Camera view">
+    <button type="button" data-view="me">My seat</button><button type="button" data-view="cabin">Aisle</button><button type="button" data-view="buddy">Buddy</button><button type="button" data-view="window">Window</button><button type="button" data-view="above">Above</button><button type="button" data-view="back">Back</button>
+  </div>
+
+<style>
+.deck{position:absolute;right:12px;bottom:12px;width:min(344px,calc(100% - 24px));max-height:calc(100% - 24px);overflow-y:auto;border-radius:20px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+#phase{color:var(--sign);font-weight:800}
+.pill{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.bean{width:11px;height:16px;border-radius:50%;background:var(--bean);transform:rotate(25deg);box-shadow:inset -2px -2px 0 rgba(0,0,0,.2)}
+#time{font:800 54px/1 var(--display);font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:7px}
+.btns button{font:800 16px/1 var(--display);white-space:nowrap;border:0;border-radius:12px;padding:11px 13px;color:#1f1600;background:var(--sign)}
+.btns button:hover{filter:brightness(1.07)}
+.btns .soft{background:#33436f;color:var(--ink)}
+.btns.small button{padding:10px 8px;font-size:15px;flex:1}
+.btns button:disabled{opacity:.45;cursor:default;filter:none}
+#addMin{width:62px;text-align:center}
+.btns #call[aria-disabled=true],.btns #more[aria-disabled=true]{color:var(--muted);background:#232f55}
+.btns #call.on{background:var(--sign);color:#1f1600}
+#land{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#land::before{content:"";position:absolute;inset:0;background:#e8685a;transform:scaleX(0);transform-origin:left;transition:transform .15s}
+#land.held::before{transform:scaleX(1);transition:transform 1.2s linear}
+#land span{position:relative}
+#subject,#thought{width:100%}
+.times{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.times label{color:var(--muted);font-size:13px}
+.times input{width:100%;color:var(--ink);font-size:15px;margin-top:3px}
+#parked{border-top:2px solid var(--edge);padding-top:9px;display:grid;gap:6px}
+#parked b{font-size:14px;color:var(--muted)}
+#parkedList{max-height:112px;overflow-y:auto}
+#parkedList label{display:flex;gap:9px;align-items:flex-start;overflow-wrap:anywhere}
+@media (pointer:coarse){input[type=range]{height:30px}}
+@media (max-width:840px){#views{bottom:auto;top:var(--under)}}
+@media (max-width:640px){#msg{max-width:none;font-size:13px}#top{flex-direction:column-reverse;align-items:stretch}#tools{align-self:flex-end}.deck{left:12px;width:auto}#views{right:12px;justify-content:space-between}#views button{padding:6px 5px;font-size:13px}#tools button{padding:6px 9px}.deck{max-height:calc(100% - var(--under) - 58px)}}
+@media (max-height:520px) and (min-width:641px){.deck{max-height:calc(100% - 72px)}#views{flex-wrap:wrap;max-width:calc(100% - 380px)}}
+@media (max-width:359px){#tools{gap:0}#tools button{padding:6px 7px;font-size:13px}#views button{padding:6px 3px;font-size:12px}.deck{padding:12px}.deck button{padding-left:6px;padding-right:6px}#addMin{width:48px}.btns.small button{font-size:13px}}
+</style>
+  <section class="deck glass">
+    <div class="row"><span id="phase">Boarding</span><span class="pill"><span class="bean"></span><span id="beans">0</span> beans · <span id="flights">0 flights</span></span></div>
+    <div class="row"><div id="time">25:00</div>
+      <div class="btns"><button id="go" type="button">Take off</button><button id="hold" type="button" class="soft">Pause</button></div></div>
+    <input id="subject" type="text" maxlength="40" list="past" placeholder="What are you studying?" aria-label="What are you studying?"><datalist id="past"></datalist>
+    <div class="times" id="setup">
+      <label for="focusMin">Study min <input id="focusMin" type="number" min="1" max="180" value="25"></label>
+      <label for="breakMin">Break min <input id="breakMin" type="number" min="1" max="60" value="5"></label>
+      <label for="rounds">Flights in a row <input id="rounds" type="number" min="1" max="8" value="1"></label>
+    </div>
+    <div class="btns small" id="joinRow" hidden><button type="button" class="soft" id="joinBtn"></button></div>
+    <form id="parkForm"><input id="thought" type="text" maxlength="120" autocomplete="off" placeholder="Random thought? Type it, press Enter" aria-label="Park a thought for your break"></form>
+    <div class="btns small" id="addRow"><button type="button" class="soft" data-add="10">+10 min</button><button type="button" class="soft" data-add="30">+30 min</button><input id="addMin" type="number" min="1" max="180" value="15" aria-label="Minutes to add"><button type="button" class="soft" data-add="own">Add min</button></div>
+    <div class="btns small" id="breakRow"><button id="more" type="button" class="soft">+5 min</button><button id="keep" type="button" class="soft">Keep studying</button></div>
+    <div class="btns small" id="landRow"><button id="land" type="button" class="soft"><span>Hold to land early</span></button><button id="call" type="button" class="soft">Call attendant</button></div>
+    <div class="btns small" id="shopRow" hidden><button type="button" id="shopBtn">Go to the shop</button></div>
+    <div id="parked"><b>Parked thoughts</b><ul id="parkedList" class="list"></ul></div>
+  </section>
+</div>
+
+<script src="three.min.js"></script>
+<script src="guys.js"></script>
+<script src="plane.js"></script>
+<script src="shader.js"></script>
+<script src="you.js"></script>
+<script src="avatar.js"></script>
+<script src="crowd.js"></script>
+<script src="cabin.js"></script>
+<script src="moments.js"></script>
+<script src="sound.js"></script>
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script src="app.js"></script>
+<script src="store.js"></script>
+<script src="friends.js"></script>
+</body>
+</html>

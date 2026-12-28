@@ -298,7 +298,7 @@ function setUp() {                                 // after something was loaded
 function start() {
   try { take(S, JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
   if (!(S.mins > 0)) S.mins = Object.values(S.log).reduce((a, d) => a + Object.values(d).reduce((x, y) => x + (+y || 0), 0), 0);      // older saves only have the logbook
-  onlyKnown(); try { buildCabin(); } catch (e) { console.error(e); $('cabin').style.display = $('views').style.display = $('call').style.display = 'none'; $('nogl').style.display = 'grid'; }
+  onlyKnown(); S.view = 'me'; try { buildCabin(); } catch (e) { console.error(e); $('cabin').style.display = $('views').style.display = $('call').style.display = 'none'; $('nogl').style.display = 'grid'; intro.ready(); }
   setUp(); addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; const {view} = S; try { take(S, JSON.parse(e.newValue)); } catch (x) { return; } S.view = view; setUp(); playSound(); });      // a second tab: both always show the same flight
   showMates(); showNames(); showId(); showInvite(); openRoom(); if (location.hash === '#owner') openPop(pops[0]); setInterval(tick, 250);
 }

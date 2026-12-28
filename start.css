@@ -1,0 +1,67 @@
+/* the start screen: an evening sea that only slides, turns and fades, so it stays smooth while the big files load */
+#start{position:fixed;inset:0;z-index:9;overflow:hidden;container-type:size;background:#fcc8a2;cursor:pointer;outline:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#start .scene{position:absolute;inset:0;overflow:hidden;isolation:isolate}
+#start svg{display:block}
+#start .tide{position:absolute;left:0;top:0;width:100%;height:150%;transform:translateY(105%);will-change:transform}
+#start .tide svg{width:100%;height:100%}
+#start .oops{position:absolute;z-index:7;left:16px;right:16px;bottom:calc(max(34px,5.5cqh) + 44px);margin:0 auto;width:max-content;max-width:calc(100% - 32px);padding:10px 16px;border-radius:14px;background:#fff7ea;color:#0d5a66;font-weight:800;text-align:center}
+#start.stuck .tip{display:none}
+#start .slide{position:absolute;left:0;top:0;height:100%;width:max-content;display:flex;animation:slide linear infinite;will-change:transform}
+#start .slide svg{height:100%;width:auto;flex:none}
+@keyframes slide{to{transform:translate3d(calc(-100%/var(--n)),0,0)}}
+#start h1{position:absolute;z-index:5;margin:0;left:0;right:0;text-align:center;font:800 clamp(58px,11.5cqmin,132px)/1 "Baloo 2","Trebuchet MS",sans-serif;letter-spacing:-.01em}
+#start h1 span{display:inline-block;animation:pop .7s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:calc(var(--i)*55ms + .15s)}
+@keyframes pop{from{transform:translateY(40%) scale(.6);opacity:0}}
+#start .scene{background:linear-gradient(#f7a48d,#fcc8a2 34%,#fee6c2 62%)}
+#start .sun{position:absolute;width:min(30cqmin,40cqw);aspect-ratio:1;left:27%;top:62%;transform:translate(-50%,-58%);border-radius:50%;background:#fff4d6}
+#start .water{position:absolute;left:0;right:0;top:62%;bottom:0;background:linear-gradient(#a5dcd0,#6cc4c0 34%,#48aab0)}
+#start .t2{height:33cqh;top:auto;bottom:31cqh;animation-duration:64s}
+#start .t0{height:26cqh;top:16cqh;animation-duration:150s}
+#start .t1{height:13cqh;top:auto;bottom:37.8cqh;animation-duration:130s}
+#start .t3{height:20cqh;top:auto;bottom:20cqh;animation-duration:44s}
+#start .glint{position:absolute;left:27%;top:62.6%;width:min(34cqmin,44cqw);transform:translateX(-50%)}
+#start .w2{height:26cqh;top:auto;bottom:-2cqh;animation-duration:34s}
+#start h1{top:8cqh;color:#fff;text-shadow:0 .055em 0 #dc7763}
+/* the plane pulls the letters behind it once everything is loaded */
+#start .scene{--k:min(4.780cqw,6.3cqmin);--fw:9.600;--low:max(34px,5.5cqh)}
+@media(max-width:600px) and (orientation:portrait){#start .scene{--k:6.450cqw;--fw:4.364}}
+#start .tow{position:absolute;left:50%;top:36%;width:calc(var(--k)*(var(--fw) + 10.400));transform:translate(calc(-50% - var(--k)*(var(--fw)/2 + .100)),-50%);transition:transform 2.6s cubic-bezier(.4,0,.2,1)}
+#start .in{position:relative;display:flex;align-items:center}
+#start .tow .plane{flex:none;width:calc(var(--k)*10.200);margin-left:calc(var(--k)*.200)}
+#start .rope{position:absolute;left:calc(var(--k)*var(--fw));top:50%;width:0;height:0;opacity:0;transition:opacity .4s .5s}
+#start .rope i{position:absolute;left:0;top:calc(var(--k)*-.030);width:calc(var(--k)*1);height:max(1.500px,calc(var(--k)*.060));background:#8f5640;transform-origin:0 50%;border-radius:2px;will-change:transform}
+#start.ready .rope,#start.away .rope{opacity:1}
+#start .air,#start .flags b,#start .spr img{will-change:transform}
+#start .spr{position:relative;aspect-ratio:640/240;overflow:hidden}
+#start .spr img{position:absolute;left:0;top:0;width:500%;max-width:none;display:block}
+#start .flags{flex:none;display:flex;flex-wrap:wrap;row-gap:calc(var(--k)*.060);width:calc(var(--k)*var(--fw));margin-top:0}
+#start .flags i{flex:none;width:calc(var(--k)*.8727);height:calc(var(--k)*1.300);opacity:0;transform:translateX(calc(var(--d)*var(--k)*.550 + var(--k)*.800)) scale(.4);transition:transform .9s cubic-bezier(.3,1.1,.5,1),opacity .3s;transition-delay:calc(var(--d)*90ms + .5s)}
+#start .flags b{position:relative;display:grid;place-items:center;height:100%;font:800 calc(var(--k)*.960)/1 "Baloo 2","Trebuchet MS",sans-serif;color:#e8654f;background:#fff7ea;border-radius:12%/10%;margin-inline:3%;box-shadow:0 calc(var(--k)*.090) 0 #e2b99c}
+#start .flags b::before{content:"";position:absolute;left:-14%;right:-14%;top:14%;height:max(1.500px,calc(var(--k)*.060));background:#a5664c;z-index:-1}
+#start .flags b::after{content:"";position:absolute;left:-14%;right:-14%;bottom:12%;height:max(1px,calc(var(--k)*.040));background:#a5664c;z-index:-1}
+#start .flags .gap{background:none;box-shadow:none}
+#start.ready .tow{transform:translate(-50%,-50%)}
+#start.ready .flags i{opacity:1;transform:none}
+#start.away .tow{transform:translate(calc(-50% + 130cqw),calc(-50% - var(--k)*4)) rotate(-3deg);transition:transform 2s cubic-bezier(.7,0,.85,.5)}
+#start.away .flags i{opacity:1;transform:none}
+/* the loading bar with somebody on it */
+#start .meter{position:relative}
+#start .meter .tip{position:absolute;inset:0;transform:translateX(calc(var(--p)*100%));transition:transform .5s ease-out;will-change:transform}
+#start .meter{width:min(460px,78cqw);height:20px;border-radius:14px;border:4px solid #fff7ea;background:#0d5a66;box-shadow:0 4px 0 #0b4d5866;box-sizing:content-box}
+#start .meter .run{position:absolute;inset:0;border-radius:10px;overflow:hidden}
+#start .meter .run i{position:absolute;inset:0;border-radius:10px;background:linear-gradient(90deg,#e8556a,#ff8a5c 45%,#ffc55f);transform:translateX(calc((var(--p) - 1)*100%));transition:transform .5s ease-out;will-change:transform}
+#start .pal{position:absolute;left:-44px;bottom:17px;width:88px;overflow:visible}
+#start .pal *{transform-box:fill-box}
+@keyframes leg{0%,100%{transform:rotate(30deg)}50%{transform:rotate(-30deg)}}
+#start .blink{transform-origin:center;animation:blink 3.4s infinite}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+#start .claw{transform-origin:20% 90%;animation:claw .9s ease-in-out infinite}#start .claw.o{transform-origin:80% 90%;animation-name:clawo}
+@keyframes claw{50%{transform:rotate(-20deg)}}@keyframes clawo{50%{transform:rotate(20deg)}}
+#start .side{animation:side .3s ease-in-out infinite}
+@keyframes side{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-2.500px) rotate(2deg)}}
+#start .tap{transform-origin:50% 0;animation:leg .3s ease-in-out infinite}#start .tap.o{animation-delay:-.15s}
+#start.ready .tip .pal{animation:hop .55s cubic-bezier(.3,0,.4,1)}
+@keyframes hop{45%{transform:translateY(-26px)}}
+#start .meter .run i{background:linear-gradient(#ffe6b0,#f3c17c)}
+#start .foot{position:absolute;z-index:6;left:0;right:0;bottom:var(--low);display:grid;justify-items:center}
+#start .load{transition:opacity .6s}#start.ready .load,#start.away .load{opacity:0}

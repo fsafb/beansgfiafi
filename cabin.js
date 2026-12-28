@@ -730,6 +730,7 @@ function buildCabin() {
   function frame(ms) {
     if (cabin.away) cabin.away(ms / 1000); if (cabin.away && !(shot && cabin.ready)) { last = ms; return requestAnimationFrame(frame); }      // you are in the shop: nothing is drawn here
     if (!cabin.ready && !warm(ms)) return requestAnimationFrame(frame);
+    if (intro.on && frames > 7) { intro.ready(); last = ms; return requestAnimationFrame(frame); }      // still behind the start screen: a few pictures to get everything onto the graphics card, then it waits
     if (frames && !shot && ms - last < 780 / pace()) return requestAnimationFrame(frame);
     const dt = Math.min(.1, Math.max(0, (ms - last) / 1000)); last = ms; clock = ms / 1000; const t = still ? 0 : clock, brk = S.phase === 'break' && !S.last, first = frames === 0, k9 = still || first ? 1 : 1 - Math.exp(-dt * 9);
     const m = shot ? 'day' : lightMode() === 'midnight' && S.blue ? 'blue' : lightMode(); if (m !== mode) { fade = S.light === 'auto' && setTo === 'auto' && !shot && !first ? 0 : 1; mode = PAL[m] ? m : 'day'; for (const g of guys) if (g.act !== 'shoulder') g.next = Math.min(g.next, clock + 2 + Math.random() * 20); playSound(); } setTo = S.light;

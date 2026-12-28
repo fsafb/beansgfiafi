@@ -4,7 +4,7 @@ const mateStatus = m => m.stage === 'focus' ? m.over ? 'studying, extra time' : 
 const onBoard = () => Net.state === 'on', button = (text, act) => { const b = el('button', text); b.type = 'button'; b.className = 'plain'; b.addEventListener('click', act); return b; };
 
 /* what the server keeps of S. The running flight and graphics settings stay in this browser */
-const KEPT = ['focusMin', 'breakMin', 'rounds', 'addMin', 'light', 'sound', 'vol', 'view', 'seat', 'little', 'music', 'blind', 'wish', 'ropes', 'bag', 'subject', 'log', 'trips', 'parked'];
+const KEPT = ['focusMin', 'breakMin', 'rounds', 'addMin', 'light', 'sound', 'vol', 'seat', 'little', 'music', 'blind', 'wish', 'ropes', 'bag', 'subject', 'log', 'trips', 'parked'];
 function tellRoom() {                              // called after everything that changes. Sends only what is new
   if (!onBoard() || !Net.bank) return;
   if (Net.online) { const more = S.beans - Net.bank.beans, off = S.phase === 'focus' && S.began !== S.flew; if (more > 0 || off) { if (off) S.flew = S.began; Net.book(Math.max(0, more), S.flights > Net.bank.flights, Math.max(0, S.mins - (Net.bank.mins || 0))); } }
@@ -47,8 +47,8 @@ function showLook() {
 }
 
 /* usernames: picked once, on the first visit. After that only the owner can change them */
-function askName() { const d = $('pick'); if (Net.state === 'new' && !d.open) d.showModal(); else if (Net.state !== 'new' && Net.state !== 'wait' && d.open) d.close(); }
-$('pick').addEventListener('cancel', e => e.preventDefault());
+function askName() { const d = $('pick'); if (Net.state === 'new' && !d.open) { if (!$('start')) d.showModal(); } else if (Net.state !== 'new' && Net.state !== 'wait' && d.open) d.close(); }
+addEventListener('boarded', askName); $('pick').addEventListener('cancel', e => e.preventDefault());
 $('pick').addEventListener('close', () => { if (Net.state === 'new') askName(); });
 $('pick').querySelector('form').addEventListener('submit', async e => {
   e.preventDefault(); const b = e.target.querySelector('button'), name = tidy($('newName').value), say = t => put('pickError', t); if (!name) return; if (/[.$#/[\]]/.test(name)) return say('Please leave out . $ # / [ and ]');

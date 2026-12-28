@@ -12,6 +12,8 @@
 <meta property="og:description" content="A study timer in a cute little plane.">
 <link rel="icon" href="icon.png">
 <script src="first.js"></script>
+<link rel="stylesheet" href="start.css">
+<link rel="preload" href="fonts/baloo-2-800.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:"Baloo 2";font-weight:600;font-display:swap;src:url(fonts/baloo-2-600.woff2) format("woff2")}
 @font-face{font-family:"Baloo 2";font-weight:800;font-display:swap;src:url(fonts/baloo-2-800.woff2) format("woff2")}
@@ -32,6 +34,7 @@ button{cursor:pointer}
 </style>
 </head>
 <body>
+<script src="start.js"></script>
 
 <link rel="stylesheet" href="store.css">
 <style>
@@ -139,7 +142,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
 #offer button{border:0;border-radius:10px;padding:7px 12px;background:#e4ebfa;color:#28304e;font-weight:800}
 #offer button:hover{background:#ffcf59}
 </style>
-<div id="stage">
+<div id="stage" inert>
   <canvas id="cabin" role="img" aria-label="3D airplane cabin with little passengers. Drag to look around."></canvas>
   <p id="nogl">This browser could not start 3D graphics, so the cabin is hidden. The timer still works.</p>
   <div id="bubble" hidden></div>
@@ -181,7 +184,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
     <fieldset class="seg" data-pick="sound"></fieldset>
     <label class="row" for="vol"><span>Volume<small>The dong for breaks always stays loud.</small></span><input id="vol" type="range" min="0" max="100"></label>
     <label class="row" for="little"><span>People and cabin sounds</span><input id="little" type="checkbox"></label>
-    <label class="row" for="music"><span>Music in the shop</span><input id="music" type="checkbox"></label>
+    <label class="row" for="music"><span>Music<small>In the shop and on the start screen.</small></span><input id="music" type="checkbox"></label>
     <h3>Graphics</h3>
     <label class="row" for="shader"><span>Shader</span><input id="shader" type="checkbox"></label>
     <label class="row" for="beams"><span>Sunbeams</span><input id="beams" type="checkbox"></label>
@@ -192,7 +195,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
     <fieldset class="seg" data-pick="quality"></fieldset>
     <fieldset class="seg" data-pick="fps"></fieldset>
     <p>Auto keeps it smooth without switching effects off. While you study, it runs at 30 so the fan stays quiet.</p>
-    <p>Shop music: own song, played with FluidR3 GM by Frank Wen, CC BY 3.0.</p>
+    <p>Music: own songs, played with FluidR3 GM by Frank Wen, CC BY 3.0.</p>
   </section>
   <section id="popFriends" class="sheet" aria-labelledby="hFriends" hidden>
     <header><h2 id="hFriends">Character</h2><button type="button" class="plain" data-close>Close</button></header>

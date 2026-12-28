@@ -1,6 +1,6 @@
 /* All sound is made on the spot: flight noise, chimes, and small cabin sounds that come from where they happen. */
 let ac, noise, hush, hushed = null;                // hushed: is the engine at its softer midnight level?
-function wake() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} }
+function wake() { try { ac ||= intro.ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} }
 function brownLoop(ctx, sec = 14, fade = 1) {      // random walk; the tail is blended into the start so the loop has no click
   const r = ctx.sampleRate, N = sec * r | 0, F = fade * r | 0, b = ctx.createBuffer(2, N, r);
   for (let c = 0; c < 2; c++) {
@@ -112,4 +112,4 @@ function captain(sec, wait = 1.7) {                            // a few seconds 
   burst(sh, t0 - .15, sec + .4, 'bandpass', 1500, .6, .05, 0, .1); let t = t0; while (t < t0 + sec) { const word = 1 + Math.floor(Math.random() * 4); for (let i = 0; i < word; i++) { const l = .1 + Math.random() * .08; syllable(sh, t, l, 108, .8); t += l * .95; } t += Math.random() < .2 ? .38 : .07; }
   pa = ac.currentTime + t + 1;
 }
-for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { const had = ac; wake(); if (!had) playSound(); }, true);   // browsers only allow sound after a tap
+for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { const had = ac; wake(); if (!had) playSound(); }, true);   // browsers only allow sound after a tap

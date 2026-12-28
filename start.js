@@ -1,7 +1,9 @@
 /* The start screen. It comes before all the big files. A bean stands on the diving board: the first tap makes him jump, and that tap also switches the sound on.
    Then the bar fills with what has really arrived, and the second tap takes you to your seat. If nobody taps he jumps by himself, so the timer can always be reached.
    Behind it the cabin gets ready and then stands still (intro.on), so nothing is drawn twice */
-const intro = {on: true};
+const intro = {on: true, revive(c, tries = 4) {      // after you were away: is the clock of the sound really moving? If not, off and on again
+  if (document.hidden || c.state === 'closed' || !c.currentTime) return; if (c.state !== 'running') c.resume().catch(() => {}); const t = c.currentTime;
+  setTimeout(() => { if (document.hidden || c.state === 'closed' || c.currentTime !== t) return; c.suspend().catch(() => {}); setTimeout(() => { if (c.state !== 'closed') c.resume().catch(() => {}); if (tries > 1) intro.revive(c, tries - 1); }, 250); }, 350); }};
 {
 const root = document.body.appendChild(document.createElement('div')), $ = q => root.querySelector(q), $$ = q => [...root.querySelectorAll(q)], end = new AbortController(), off = {signal: end.signal}, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const f = n => n.toFixed(1), strip = (w, h, inner) => `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${inner}</svg>`;
@@ -96,9 +98,9 @@ if (ac && saved().little !== false && saved().sound !== 'off') (quick ? [] : ['b
 const sfx = (n, v) => { if (!small()) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = sound(n); g.gain.value = v; s.connect(g).connect(out); s.start(); };
 let calls = []; const LOUD = {sea: .11, birds: .075, crickets: .05}, ambient = () => { if (calls.length || went || state === 'wait' || !root.isConnected || !small()) return; calls = air().map(n => { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = sound(n); src.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(LOUD[n], ac.currentTime, .9); src.connect(g).connect(out); src.start(); return {src, g}; }); };      // the sea, birds while it is light, crickets when it is dark. Very quiet, under the song
 const calm = s => { calls.forEach(({src, g}) => { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(0, ac.currentTime, s / 3); src.stop(ac.currentTime + s * 2); }); calls = []; };
-const wake = () => { if (ac?.state === 'suspended') ac.resume().catch(() => {}); music(); ambient(); }; ac?.addEventListener('statechange', () => { music(); ambient(); }, off); music(); ambient();
+const wake = () => { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); music(); ambient(); }; ac?.addEventListener('statechange', () => { music(); ambient(); }, off); music(); ambient();
 for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, wake, {...off, capture: true});
-document.addEventListener('visibilitychange', () => { if (!ac) return; out.gain.setTargetAtTime(document.hidden ? 0 : vol() / .8, ac.currentTime, .2); if (now && !went) now.g.gain.setTargetAtTime(document.hidden ? 0 : vol(), ac.currentTime, .2); }, off);
+document.addEventListener('visibilitychange', () => { if (!ac) return; if (!document.hidden) intro.revive(ac); out.gain.setTargetAtTime(document.hidden ? 0 : vol() / .8, ac.currentTime, .2); if (now && !went) now.g.gain.setTargetAtTime(document.hidden ? 0 : vol(), ac.currentTime, .2); }, off);
 
 /* ---------- the jump. Everything that flies or falls is calculated like the real thing, then played as one smooth animation ---------- */
 const put = (e, pts, ms, o) => e.animate(pts, {duration: ms, fill: 'both', ...o}), steps = (n, f) => Array.from({length: n + 1}, (_, i) => f(i / n)), size = () => { const W = root.clientWidth, H = root.clientHeight, low = $('.foot').getBoundingClientRect().bottom; return {W, H, low, top: H * .62, line: H * .62 + (low - H * .62) * .4}; };

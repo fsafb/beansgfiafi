@@ -1,6 +1,12 @@
 /* All sound is made on the spot: flight noise, chimes, and small cabin sounds that come from where they happen. */
 let ac, noise, hush, hushed = null;                // hushed: is the engine at its softer midnight level?
-function wake() { try { ac ||= intro.ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} }
+function wake() { try { ac ||= intro.ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) {} }
+/* iPhones cut the sound when you leave the browser, and after coming back it often stays frozen although it says it's running. First it is woken up again (intro.revive),
+   and the first tap after that starts a completely new one, because that always works */
+const IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1; let stale = false;
+function renew() { const old = ac; stale = false; ac = noise = room = duck = tune = dong = null; pa = 0; old?.close().catch(() => {}); try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => {}); } catch (e) { return; } playSound(); }
+document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) stale = IPHONE; else intro.revive(ac); }); addEventListener('pageshow', e => { if (e.persisted && ac) intro.revive(ac); });
+let windLoop = null;
 function brownLoop(ctx, sec = 14, fade = 1) {      // random walk; the tail is blended into the start so the loop has no click
   const r = ctx.sampleRate, N = sec * r | 0, F = fade * r | 0, b = ctx.createBuffer(2, N, r);
   for (let c = 0; c < 2; c++) {
@@ -12,7 +18,7 @@ function brownLoop(ctx, sec = 14, fade = 1) {      // random walk; the tail is b
   return b;
 }
 function flightNoise(ctx, out) {                   // two mixes from one loop: plain brown noise, or cabin rumble with a little air hiss
-  const src = ctx.createBufferSource(); src.buffer = brownLoop(ctx); src.loop = true;
+  const src = ctx.createBufferSource(); src.buffer = windLoop?.sampleRate === ctx.sampleRate ? windLoop : windLoop = brownLoop(ctx); src.loop = true;
   const f = (type, hz, q, gain) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = hz; if (q) n.Q.value = q; if (gain) n.gain.value = gain; return n; }, g = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
   const master = g(0), brown = g(0), plane = g(0), rumble = f('lowpass', 320), hiss = f('bandpass', 1500, .5), air = g(1.1), side = ctx.createStereoPanner();
   src.connect(f('highpass', 28)).connect(brown).connect(master); src.connect(rumble).connect(f('peaking', 105, 1.1, 5)).connect(side); src.connect(hiss).connect(air).connect(side); side.connect(plane).connect(master); master.connect(out); src.start();
@@ -56,7 +62,7 @@ function dongNow(key, up) {                        // the timer just ran out. Di
 const bell = f => { if (!ac) return; const t = ac.currentTime + .02, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 1.1); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 1.2); };
 
 /* ---- little sounds ---- */
-const littleOn = () => ac && ac.state === 'running' && S.little && S.sound !== 'off' && !document.hidden, loud = () => .25 + S.vol / 100;
+const littleOn = () => ac && ac.state === 'running' && S.little && S.sound !== 'off' && !document.hidden, loud = () => .25 + S.vol / 100, talkLoud = () => .3 + 2.8 * (S.vol / 100) ** 2;      // talking has to stay over the engine, and that one grows with the square of the volume
 let room = null;
 function spot(pos) {                               // an output that sits at a place in the cabin, heard from the camera; nothing if it is too far away
   if (!pos) return ac.destination; const e = cabin.ear?.(pos), d = e && Math.hypot(...e); if (!e || d > 9) return null;
@@ -77,7 +83,7 @@ const spoken = new Map(); function speech(v, line, note = 0) {
 }
 function say(v, line, vol, pos, note) {
   if (!littleOn() || !line) return null; const out = spot(pos); if (!out) return null;
-  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = speech(v, line, note); g.gain.value = .14 * vol * loud() * (pos ? .35 : 1); s.connect(g).connect(out); s.start(); return s;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = speech(v, line, note); g.gain.value = .28 * vol * talkLoud(); s.connect(g).connect(out); s.start(); return s;
 }
 function sfx(kind, vol, pos, hz) {
   if (!ac || (kind === 'nope' ? 0 : !littleOn())) return;
@@ -109,8 +115,8 @@ function sfx(kind, vol, pos, hz) {
 let pa = 0;
 const PILOT = {who: 'man', f: .72, size: .94, seed: 4}, PA = ['hello everybody, this is your captain. we have a nice flight today, so sit back and enjoy your book.', 'good day, this is your captain speaking. the weather is good, the coffee is hot. have a nice flight.', 'hello from the cockpit. everything looks good up here, we wish you a calm flight.'];
 function captain(sec, wait = 1.7) {                            // a few seconds of muffled speaker voice after the chime
-  if (!sec || !littleOn() || ac.currentTime < pa) return; const t0 = wait, v = loud();
-  const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 480; lp.type = 'lowpass'; lp.frequency.value = 1900; sh.curve = Float32Array.from({length: 65}, (_, i) => Math.tanh((i / 32 - 1) * 3)); g.gain.value = .045 * v; sh.connect(hp).connect(lp).connect(g).connect(ac.destination);
+  if (!sec || !littleOn() || ac.currentTime < pa) return; const t0 = wait;
+  const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 480; lp.type = 'lowpass'; lp.frequency.value = 1900; sh.curve = Float32Array.from({length: 65}, (_, i) => Math.tanh((i / 32 - 1) * 3)); g.gain.value = .045 * talkLoud(); sh.connect(hp).connect(lp).connect(g).connect(ac.destination);
   burst(sh, t0 - .15, sec + .4, 'bandpass', 1500, .6, .05, 0, .1); const s = ac.createBufferSource(); s.buffer = speech(PILOT, PA[Math.floor(Math.random() * PA.length)]); s.connect(sh); s.start(ac.currentTime + t0); pa = ac.currentTime + t0 + s.buffer.duration + 1;
 }
-for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { const had = ac; wake(); if (!had) playSound(); }, true);   // browsers only allow sound after a tap
+for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { if (stale && e !== 'pointerdown' && !intro.on) return renew(); const had = ac; wake(); if (!had) playSound(); }, true);   // browsers only allow sound after a tap

@@ -35,7 +35,7 @@ function buildCabin() {
   const FRONT = mods[0].z + GAP / 2 + .01, END = mods[mods.length - 1].z - GAP / 2 - .01, LEN = FRONT - END, MID = (FRONT + END) / 2, LAVF = 1.55, LAVB = -14.35, EXITS = [-2, 16], NOWIN = [...EXITS, -3];      // at -3 the toilet wall stands in the middle, so there is no window
   const C = h => new T.Color(h), V = (x, y, z) => new T.Vector3(x, y, z), clampTo = (v, m) => Math.max(-m, Math.min(m, v)), mixTo = (a, b, k) => a + (b - a) * k, k01 = v => Math.max(0, Math.min(1, v));
   const rand = seed => { let r = seed; return () => (r = r * 16807 % 2147483647) / 2147483647; };
-  let clock = 0, mode = lightMode(), wear = 0;     // wear: 0 fresh .. 1 after three hours
+  let clock = 0, mode = lightMode(), asleepNow = bedtime(), wear = 0;     // wear: 0 fresh .. 1 after three hours
 
   /* soft reflections: a tiny room with two light strips, blurred */
   const pmrem = new T.PMREMGenerator(renderer); let soften;
@@ -291,7 +291,7 @@ function buildCabin() {
     p.g.scale.setScalar(SCALE); p.g.position.set(0, BY, .01); seat.add(p.g);
     const work = k % 8 === 5 ? 'laptop' : 'read', prop = one(work === 'read' ? COVERS[k % 5] : lapG, planeMat, 0, work === 'read' ? .705 : .665, .232, seat); if (work === 'read') prop.rotation.x = -.8;
     const cup = one(CUPS[k % 3], shinyMat, 0, 0, 0, p.hold), zz = new T.Sprite(new T.SpriteMaterial({map: letter, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor}));      zz.scale.setScalar(.11); seat.add(zz);      // the lower alpha tells the shader: this moves, don't reuse old pictures here
-    const g = {...p, p, npc: [hw, lap ? CAST[(k * 3 + lap * 5 + 1) % 14] : hw, lap], seat, x, z, row: r, col, win: col === 0 ? -1 : col === 5 ? 1 : 0, prop, cup, zz, work, head: hw, f: Array.from({length: 9}, rnd), o: k * 1.7, act: work, next: 0, since: 0, sip: 9 + k * 2.3 % 7, blink: .17 + k * .37 % .12, hop: -9, buckled: true, lamp: k % 8 === 3, stage: '', hz: [105, 128, 150, 178, 205, 232][k * 5 % 6], teddy: k === 9 || k === 40};
+    const g = {...p, p, npc: [hw, lap ? CAST[(k * 3 + lap * 5 + 1) % 14] : hw, lap], seat, x, z, row: r, col, win: col === 0 ? -1 : col === 5 ? 1 : 0, prop, cup, zz, work, head: hw, f: Array.from({length: 9}, rnd), o: k * 1.7, act: work, next: 0, since: 0, sip: 9 + k * 2.3 % 7, blink: .17 + k * .37 % .12, hop: -9, buckled: true, lamp: k % 8 === 3, stage: '', voice: voiceOf(hw, k), own: voiceOf(hw, k), teddy: k === 9 || k === 40};
     g.wears = g.npc.join(''); guys.push(g); seats[i] = g; k++;
   });
   /* neighbours share an armrest: both seats bring one, in exactly the same place. The left one is a hair thinner, otherwise the two flicker through each other */
@@ -371,8 +371,8 @@ function buildCabin() {
   }
 
   /* ---- what passengers do. Short activities, picked again and again ---- */
-  const HEAD = V(0, 0, 0), headOf = g => HEAD.set(g.seat.position.x, 1.05, g.seat.position.z), near2 = g => g.seat.position.distanceTo(eye), heard = g => view !== 'me' || g.seat.position.z < eye.z - .3, nearSound = (g, k, v = 1, reach = 4) => { if (heard(g) && near2(g) < reach) sfx(k, v, headOf(g).clone(), g.hz); };
-  const stageNow = () => S.last ? 'final' : S.phase, stageOf = g => g.peer ? g.peer.stage : stageNow(), SLEEPY = {morning: .2, day: .11, night: .2, midnight: .34, blue: .34}, LATE = {morning: 0, day: .04, night: .26, midnight: .34, blue: .34}, drowsy = () => SLEEPY[mode] + LATE[mode] * wear;      // the longer you study in the evening, the more of them fall asleep
+  const HEAD = V(0, 0, 0), headOf = g => HEAD.set(g.seat.position.x, 1.05, g.seat.position.z), near2 = g => g.seat.position.distanceTo(eye), heard = g => view !== 'me' || g.seat.position.z < eye.z - .3, nearSound = (g, k, v = 1, reach = 4) => { if (heard(g) && near2(g) < reach) sfx(k, v, headOf(g).clone(), WHO[g.voice.who].f * g.voice.f * .7); }, nearSay = (g, line, v = 1, reach = 4) => heard(g) && near2(g) < reach ? say(g.voice, line, v, headOf(g).clone()) : null, laugh = g => GIGGLE[g.voice.who];
+  const stageNow = () => S.last ? 'final' : S.phase, stageOf = g => g.peer ? g.peer.stage : stageNow(), SLEEPY = {morning: .2, day: .11, night: .2, midnight: .34, blue: .34}, LATE = {morning: 0, day: .04, night: .26, midnight: .34, blue: .34}, drowsy = () => { const m = bedtime() || mode !== 'midnight' && mode !== 'blue' ? mode : 'night'; return SLEEPY[m] + LATE[m] * wear; };      // the longer you study in the evening, the more of them fall asleep
   const seatOf = (g, d) => Math.floor((g.col + d) / 3) === Math.floor(g.col / 3) ? seats[g.row * 6 + g.col + d] : undefined;
   function choose(g) {
     const roll = Math.random(), stage = stageOf(g), go = (act, a, b) => { g.act = act; g.since = clock; g.next = clock + a + Math.random() * (b - a); };
@@ -390,10 +390,10 @@ function buildCabin() {
       if (!stays) { g.buckled = false; if (!calm) nearSound(g, 'belt', .8); if (g !== me && !calm && roll < .26) return go('stretch', 2.6, 2.6); } else if (!g.sleepy) return go(g.work, 25, 70);
     }
     if (g === me) return go('rest', 20, 30); if (g.act === 'shoulder') return go('settle', 3, 3);
-    { const rest = left(S, Date.now()) / 1000; if (g === buddy && stage === 'break' && lightMode() === 'midnight' && !g.peer && leant !== S.startAt && Date.now() - S.startAt > 30000 && rest > 90 && !g.mealAt && !g.cup.visible && !g.play && !cabin.call && fun.name() === '') { leant = S.startAt; g.cupAt = 0; const d = Math.min(80, rest - 40); return go('shoulder', d, d); } }      // once per break, only at midnight, never a friend
+    { const rest = left(S, Date.now()) / 1000; if (g === buddy && stage === 'break' && bedtime() && !g.peer && leant !== S.startAt && Date.now() - S.startAt > 30000 && rest > 90 && !g.mealAt && !g.cup.visible && !g.play && !cabin.call && fun.name() === '') { leant = S.startAt; g.cupAt = 0; const d = Math.min(80, rest - 40); return go('shoulder', d, d); } }      // once per break, only at midnight, never a friend
     if (g.sleepy) return go('nap', 30, 70);
     const pals = [-1, 1].map(d => seatOf(g, d)).filter(m => m && m !== me && !m.walk && !m.reach && !m.sleepy && !m.play && stageOf(m) === stage && !['chat', 'stretch', 'shoulder'].includes(m.act));
-    if (pals.length && !calm && roll < (lightMode() === 'midnight' ? .2 : .5)) { const m = pals[Math.floor(Math.random() * pals.length)]; go('chat', 9, 22); Object.assign(m, {act: 'chat', since: clock, next: g.next + .6, mate: g, lead: false}); g.mate = m; g.lead = true; return; }
+    if (pals.length && !calm && roll < (bedtime() ? .2 : .5)) { const m = pals[Math.floor(Math.random() * pals.length)]; go('chat', 9, 22); Object.assign(m, {act: 'chat', since: clock, next: g.next + .6, mate: g, lead: false}); g.mate = m; g.lead = true; return; }
     if (g.win && roll < .7) return go('gaze', 6, 14); if (roll < .86) return go(g.work, 14, 30);
     g.glance = [(Math.random() - .5) * 1.6, (Math.random() - .5) * .2]; go('glance', 3, 7);
   }
@@ -410,7 +410,7 @@ function buildCabin() {
     else { x = g.eye[0] + (hy - h.y) * 2.2; y = g.eye[1] - (hx - h.x) * 1.6; }
     e.x += (clampTo(x, 1) * .055 - e.x) * k; e.y += (clampTo(y, 1) * .03 - e.y) * k;
   }
-  let leant = 0; const talking = g => g.act === 'chat' && Math.floor((clock - g.since) / 2.7 + (g.lead ? 0 : 1)) % 2 === 0;
+  let leant = 0; const inTurn = g => (clock - g.since) / 2.7 + (g.lead ? 0 : 1), talking = g => g.act === 'chat' && Math.floor(inTurn(g)) % 2 === 0;
   function pose(g, t, dt) {                       // where head, arms and face want to be right now
     let hx = 0, hy = 0, hz = 0, L = 0, R = 0, Ly = 0, Ry = 0, shut = false, face = 'mouth', brow = 0; const o = g.o, eat = g.table?.visible && clock < g.eatTill, on = eat ? 'eat' : g.act, near = g.p.lod === 'near';
     if (g.play) return g.play; if (clock - (g.waveAt ?? -9) < 2.6) { const e = k01((clock - g.waveAt) / .35) * k01((g.waveAt + 2.6 - clock) / .35); return [-.04, clampTo(me && g !== me && g.row === me.row ? Math.sign(me.x - g.x) * .8 : 0, 1), Math.sin(t * 3) * .05, 0, -2.5 * e, 0, (.25 + Math.sin(t * 11) * .32) * e, false, 'happy', .035]; }      // a moment or a wave comes first
@@ -425,7 +425,7 @@ function buildCabin() {
     else if (on === 'yawn') { const e = Math.sin(k01((clock - g.since) / 2.6) * PI); hx = -.14 * e; shut = e > .45; if (e > .4) face = 'yawn'; brow = .05 * e; if (g.f[3] > .4) { R = -1.15 * e; Ry = -.3 * e; } }
     else if (on === 'gaze') { hy = g.win * 1.05 + Math.sin(t * .4 + o) * .08; hx = -.03; brow = .012; }
     else if (on === 'glance') { [hy, hx] = g.glance; brow = .02; }
-    else if (on === 'chat') { hy = Math.sign(g.mate.x - g.x) * .82; if (talking(g)) { hx = .02 + Math.sin(t * 7 + o) * .045; hz = Math.sin(t * 2.3 + o) * .05; const w = -.5 - Math.sin(t * 3.1 + o) * .3; if (g.cup.visible) L = w; else R = w; face = (loud.includes(g) ? clock < (g.syl || 0) - .06 : Math.sin(t * 19 + o) > .1) ? 'talk' : 'mouth'; brow = .025 + Math.sin(t * 2.1 + o) * .02; } else { hx = Math.max(0, Math.sin(t * 3.6 + o)) * .06; hz = .05; if ((t * .21 + o) % 1 < .45) face = 'happy'; brow = .02; } }
+    else if (on === 'chat') { hy = Math.sign(g.mate.x - g.x) * .82; if (talking(g)) { hx = .02 + Math.sin(t * 7 + o) * .045; hz = Math.sin(t * 2.3 + o) * .05; const w = -.5 - Math.sin(t * 3.1 + o) * .3; if (g.cup.visible) L = w; else R = w; face = (!loud.includes(g) || clock < (g.saying || 0)) && Math.sin(t * 19 + o) > .1 ? 'talk' : 'mouth'; brow = .025 + Math.sin(t * 2.1 + o) * .02; } else { hx = Math.max(0, Math.sin(t * 3.6 + o)) * .06; hz = .05; if ((t * .21 + o) % 1 < .45) face = 'happy'; brow = .02; } }
     else if (on === 'stretch') { const e = Math.sin(k01((clock - g.since) / 2.6) * PI); L = R = -2.45 * e; Ly = Ry = .85 * Math.sqrt(e) * (1 - e * .45); hx = -.22 * e; shut = e > .5; if (e > .55) face = 'yawn'; brow = .05 * e; }
     else { hy = Math.sin(t * .3 + o) * .25; hx = Math.sin(t * .5 + o) * .03; }
     if (g.head === 'phones' && !shut && S.phase === 'break' && !eat) hx += Math.max(0, Math.sin(t * 6.3)) * .05;                 // enjoys the music
@@ -484,7 +484,7 @@ function buildCabin() {
   const cart = one(piece('cart'), shinyMat, 0, 0, .68, crew, true), PARK = V(.78, 0, END + 1.0); cart.add(onCart); onCart.position.set(0, .842, 0);
   const job = cabin.job = {at: 'home', kind: 'drinks', z: HOME, cart: false, stop: 0, wait: 0, next: 0, item: '', round: 0, k: 0};
   const youAt = () => ({x: COLS[mine().col], z: myZ, stop: myZ + .44});      // she always comes to your seat
-  const speak = (g, n = 5) => { for (let i = 0; i < n; i++) setTimeout(() => sfx('say', .9, V(crew.position.x, 1.1, job.z), 215), i * 150); lady.talk = clock + n * .15; };
+  const HER = voiceOf('crew', 3), HELLO = {4: ['here you go', 'enjoy it', 'there you are'], 6: ['hello, what can i bring you?', 'hi, how can i help you?', 'hello, how is your flight?']}, speak = (g, n) => { const l = HELLO[n], s = say(HER, l[Math.floor(Math.random() * l.length)], .9, V(crew.position.x, 1.1, job.z)); lady.talk = clock + (s ? s.buffer.duration : n * .15); };
   cabin.ear = p => { const q = p.clone().applyMatrix4(cam.matrixWorldInverse); return [q.x, q.y, q.z]; };
   cabin.info = () => renderer.info.render; cabin.strolling = () => strollers().length; cabin.lines = () => ends.map(e => e.q.length); cabin.lavs = () => lavs.map(l => !!l.busy); cabin.unbuckled = () => guys.filter(g => !g.buckled).length; cabin.guys = guys; cabin.snap = () => { picAt = 0; look.at = 0; }; cabin.mirror = () => +look.k.toFixed(2); cabin.post = () => post && [post.on, post.off];      // for the tests
   cabin.ring = () => { cabin.call = 'coming'; }; cabin.order = k => { job.item = k; job.wait = 2.6; snack = {of: S.began, left: 1}; items[k].fill(1); items[k].visible = true; for (const q in items) if (q !== k) items[q].visible = false; if (view === 'me') peek = clock; speak(lady, 4); };
@@ -504,7 +504,7 @@ function buildCabin() {
     let dir = 0, face = null, moving = true; job.wait -= dt;
     if (job.at === 'home') {
       moving = false; job.cart = false; const collect = job.meals && rest < Math.max(MIN * 2.6, len * .3);
-      if (brk && job.party) job.at = 'bring'; else if (brk && cabin.call) job.at = 'to'; else if (brk && clock > job.next && !strollers().length && rest > 45000 && lampDue(S, Date.now(), lightMode())) { job.at = 'serve'; job.kind = 'lamp'; job.cart = true; job.quick = rest < 100000; job.stop = job.lit === S.asked + nightOf(Date.now()) ? -1 : ROWS - 1; } else if (brk && (clock > job.next || collect) && !strollers().length && rest > 75000) { job.at = 'serve'; job.kind = collect ? 'collect' : job.meals ? 'drinks' : len >= 9.5 * MIN && rest > 6 * MIN ? 'meal' : 'drinks'; job.cart = true; job.stop = ROWS - 1; if (job.kind === 'meal') job.meals = true; if (collect) job.meals = false; }
+      if (brk && job.party) job.at = 'bring'; else if (brk && cabin.call) job.at = 'to'; else if (brk && clock > job.next && !strollers().length && rest > 45000 && lampDue(S, Date.now(), lightMode(), SUN.dark(Date.now()))) { job.at = 'serve'; job.kind = 'lamp'; job.cart = true; job.quick = rest < 100000; job.stop = job.lit === S.asked + nightOf(Date.now()) ? -1 : ROWS - 1; } else if (brk && (clock > job.next || collect) && !strollers().length && rest > 75000) { job.at = 'serve'; job.kind = collect ? 'collect' : job.meals ? 'drinks' : len >= 9.5 * MIN && rest > 6 * MIN ? 'meal' : 'drinks'; job.cart = true; job.stop = ROWS - 1; if (job.kind === 'meal') job.meals = true; if (collect) job.meals = false; }
       else { face = PI + Math.sin(t * .23) * .35; }
     }
     else if (job.at === 'serve') {
@@ -673,7 +673,7 @@ function buildCabin() {
     nap: ["zzz… we all love knx fr…", "zzz… 5 more minutes", "zzz… no mom i did my homework", "zzz… beans…", "zzz… window seat…", "zzz… thats my cookie…", "zzz… i'm not asleep…", "zzz… are we there yet…", "zzz… page 212…", "zzz… who turned the sun on…", "zzz… one more bean…"]};
   const mixed = {}, nextLine = k => { if (!mixed[k]?.length) mixed[k] = TALK[k].slice().sort(() => Math.random() - .5); return mixed[k].pop(); };      // nobody says the same thing twice before every line had its turn
   let talker = null, talkEnd = 0; const myBlinds = blinds.filter(b => (b.i === MYROW || b.i === MYROW - 1) && !b.r); cabin.blind = () => myBlinds.forEach(b => slide(b, S.blind === 'shut' ? 0 : .42));      // the window next to you and the one you see when you look ahead
-  function poke(e) {
+  let tapSaid = null; function poke(e) {
     const r = canvas.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
     if (view === 'me' && ray.ray.distanceToPoint(callLamp.position) < .06) return ring();
     if (view === 'me' && ray.intersectObject(myScreen).length) { S.screen = S.screen === 'off' ? 'on' : 'off'; save(); showSettings(); return; }      // a tap on your own screen turns it off and on
@@ -684,7 +684,7 @@ function buildCabin() {
     if (!hit) return; const g = hit.g;
     talker = g; talkEnd = clock + 3.4; if (S.phase !== 'focus' && !g.walk && !g.reach) g.hop = clock; const sleeps = ['nap', 'lean', 'shoulder'].includes(g.act); if (g.act === 'shoulder') g.next = clock + .8;      // a tap wakes them up
     if (g.peer) { $('bubble').textContent = g.peer.name + ': ' + mateStatus(g.peer); return; }
-    $('bubble').textContent = nextLine(sleeps ? 'nap' : g.walk ? 'wait' : S.phase); if (!sleeps) for (let i = 0; i < 4; i++) setTimeout(() => sfx('say', S.phase === 'focus' ? .4 : .9, headOf(g).clone(), g.hz), i * 140);
+    const line = $('bubble').textContent = nextLine(sleeps ? 'nap' : g.walk ? 'wait' : S.phase); try { tapSaid?.stop(); } catch (e) {} tapSaid = sleeps ? null : say(g.voice, line, S.phase === 'focus' ? .4 : .9, headOf(g).clone().lerp(eye, Math.max(0, 1 - 6 / near2(g))));      // you tapped them, so you hear them from far away too
   }
   const pin = (el, p, edge) => { const q = p.project(cam), w = canvas.clientWidth, h = canvas.clientHeight, back = q.z > 1; let x = (q.x * .5 + .5) * w, y = (.5 - q.y * .5) * h; if (back && !edge) return false; if (edge) { const hw = el.offsetWidth / 2 + 12, hh = el.offsetHeight; if (back) x = w - x; x = Math.max(hw, Math.min(w - hw, x)); y = Math.max(hh + 70, Math.min(h - 200, y)); } else { const hw = el.offsetWidth / 2 + 8; x = Math.max(hw, Math.min(w - hw, x)); y = Math.max(el.offsetHeight + 8, y); } el.style.left = x + 'px'; el.style.top = y + 'px'; return true; };
 
@@ -733,12 +733,12 @@ function buildCabin() {
     if (intro.on && frames > 7) { intro.ready(); last = ms; return requestAnimationFrame(frame); }      // still behind the start screen: a few pictures to get everything onto the graphics card, then it waits
     if (frames && !shot && ms - last < 780 / pace()) return requestAnimationFrame(frame);
     const dt = Math.min(.1, Math.max(0, (ms - last) / 1000)); last = ms; clock = ms / 1000; const t = still ? 0 : clock, brk = S.phase === 'break' && !S.last, first = frames === 0, k9 = still || first ? 1 : 1 - Math.exp(-dt * 9);
-    const m = shot ? 'day' : lightMode() === 'midnight' && S.blue ? 'blue' : lightMode(); if (m !== mode) { fade = S.light === 'auto' && setTo === 'auto' && !shot && !first ? 0 : 1; mode = PAL[m] ? m : 'day'; for (const g of guys) if (g.act !== 'shoulder') g.next = Math.min(g.next, clock + 2 + Math.random() * 20); playSound(); } setTo = S.light;
+    const m = shot ? 'day' : lightMode() === 'midnight' && S.blue ? 'blue' : lightMode(); if (m !== mode) { fade = S.light === 'auto' && setTo === 'auto' && !shot && !first ? 0 : 1; mode = PAL[m] ? m : 'day'; for (const g of guys) if (g.act !== 'shoulder') g.next = Math.min(g.next, clock + 2 + Math.random() * 20); playSound(); } setTo = S.light; if (bedtime() !== asleepNow) { asleepNow = bedtime(); playSound(); }
     let blend = still || first || jump ? 1 : 1 - Math.exp(-dt * 1.6); if (fade < 1 && blend < 1) { const f = x => x * x * (3 - 2 * x), was = f(fade); fade = Math.min(1, fade + dt / 60); blend = (f(fade) - was) / (1 - was); }      // when the hour changes the light, it takes a minute. When you change it in Settings, a moment
     if (post) { post.use(S.shader && !post.off); post.blur = S.blur && S.perf !== 'low'; post.beams = S.beams; post.steps = perf().swipe && turning() ? perf().swipe : perf().steps; } wobble(t); moveBlinds(dt); light(blend, t, dt); signMat.map = brk ? signs.off : signs.on; bigMat.map = brk ? signs.bigOff : signs.bigOn;
     if (frames % 12 === 0) {
       wear = tired(S, Date.now()); aimSun(); { const n = Math.floor(wear * litter.full); if (n !== litter.n) { litter.n = n; litter.at.forEach((e, i) => { e.hide = i >= n; }); stale = true; } } for (const g of guys) g.p.setLod(near2(g) < (S.perf === 'phone' ? 2.6 : 4.7) || g.walk || g.reach ? 'near' : 'far'); aimSpots(); if (view === 'me' && noted !== S.subject) { noted = S.subject; noteTex.redraw(); } ends.forEach((e, i) => { wcSigns[i].map = freeTex[+e.lavs.every(l => l.busy)]; });
-      loud = brk ? guys.filter(g => g.act === 'chat' && !g.walk && heard(g) && near2(g) < 5).sort((a, b) => near2(a) - near2(b)).slice(0, mode === 'midnight' ? 1 : 4) : [];
+      loud = brk ? guys.filter(g => g.act === 'chat' && !g.walk && heard(g) && near2(g) < 5).sort((a, b) => near2(a) - near2(b)).slice(0, bedtime() ? 1 : 4) : [];
       engineSide(view === 'me' ? clampTo(-Math.cos(yaw) * (at.z > eye.z ? 1 : -1) * (eye.x / 3), .55) : 0);
       for (const g of guys) { const p = g.p, still0 = !g.walk && !g.reach, night = mode !== 'day', on = p.lod === 'near' || view === 'above' || view === 'cabin'; if (p.lod === 'near') { p.socks(still0 && g.f[4] < wear * .75); p.messy(g.f[5] < wear * .8); } p.wear('blanket', on && night && still0 && (g.f[6] < .55 || g === me), LAPS.blanket, p.g, clothMat); p.wear('pillow', on && still0 && !g.you && g !== me && (night ? g.f[7] < .34 : g.f[7] < .06), LAPS.pillow[Math.floor(g.f[3] * 3)], p.g); p.wear('mask', p.lod === 'near' && !g.you && night && g.act === 'nap' && g.f[8] < .6, LAPS.mask, p.head); if (g.teddy && !g.bear) { g.bear = one(teddyG, planeMat, .02, .655, .17, g.seat, true); } if (g.bear) g.bear.visible = still0 && !g.prop.visible && !g.table?.visible && !g.glow; }
       { const d = clock - screenAt0; screenAt0 = clock; let new_ = false; for (let i = 0; i < 84; i++) { const g = seats[i + 6]; if (g) g.slept = g.act === 'nap' && !g.walk ? (g.slept || 0) + d : 0; const off = g && g !== me && !g.peer && mode !== 'day' && mode !== 'morning' && g.slept > 12, was = dimmed[i], to = off ? .035 : 1; if (was !== to) { dimmed[i] = still || first ? to : to < was ? Math.max(to, was - d / 16) : Math.min(to, was + d / 4); idles.setColorAt(i, grey.setScalar(dimmed[i])); new_ = true; } const mine0 = me && view === 'me' && i === (MYROW - 1) * 6 + me.col; screens[i] = (mine0 ? lit * 1.2 : dimmed[i]) + 2 * Math.round(lampK[i] * 15); } lampsOut(d); if (new_) idles.instanceColor.needsUpdate = true; }      // whoever sleeps doesn't need a screen: it slowly goes dark
@@ -768,7 +768,7 @@ function buildCabin() {
       if (p.lod === 'near') {
         const [a, b] = p.arms; a.rotation.x += (L - a.rotation.x) * k9; b.rotation.x += (R - b.rotation.x) * k9; a.rotation.y += (-Ly - a.rotation.y) * k9; b.rotation.y += (Ry - b.rotation.y) * k9; g.cup.rotation.x = -b.rotation.x * .6; g.cup.rotation.z = shake * .06; p.belt.visible = g.buckled; p.setFace(face); p.brows.position.y += (brow - p.brows.position.y) * k9;
         const loose = !g.buckled; p.show('strap', loose, () => one(strapG, planeMat, 0, 0, 0, g.seat)); const d = p.show('dangle', loose, () => one(dangleG, planeMat, 0, .533, .222, g.seat)); if (loose) d.rotation.x = Math.sin(t * 1.3 + g.o) * .025 + shake * .22;
-        if (loud.includes(g) && talking(g) && clock > (g.syl || 0)) { g.syl = clock + (Math.random() < .14 ? .42 : .13 + Math.random() * .09); nearSound(g, Math.random() < .006 ? 'laugh' : 'say', mode === 'midnight' ? .28 : .5, 5); }
+        if (loud.includes(g) && talking(g) && inTurn(g) % 1 < .4 && clock > (g.syl || 0)) { const s = nearSay(g, Math.random() < .06 ? laugh(g) : CHAT[Math.floor(Math.random() * CHAT.length)], bedtime() ? .28 : .5, 5); g.saying = clock + (s ? s.buffer.duration : 0); g.syl = clock + 1.6; }      // one line per turn, then it's the other one's turn
       } else p.arms.forEach(a => a.rotation.set(0, 0, 0));
       p.g.position.x += (Math.sign(me ? me.x - g.x : 0) * .015 * (g.to || 0) - p.g.position.x) * k5; g.low = (g.low || 0) + ((g.to || 0) * .085 - (g.low || 0)) * k5; p.g.position.z += ((me && cabin.call === 'here' && g !== me && g.row === MYROW ? -.09 : .01 + (g.to || 0) * .05) - p.g.position.z) * k5;             // neighbours lean back so you can talk to her
       p.g.rotation.z += ((g.tip || 0) + Math.sin(g.o * 5) * slouch * .07 - p.g.rotation.z) * k5; p.g.rotation.x += (-slouch * .1 - p.g.rotation.x) * k5;
@@ -811,7 +811,7 @@ function buildCabin() {
     requestAnimationFrame(frame);
   }
   function size() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); stale = true; post?.size(drawn()); }
-  if (typeof makeMoments === 'function') fun = makeMoments({T, V, piece, one, scene, cam, guys, eye, glow, flare, paper, mats: {plane: planeMat, shiny: shinyMat, cloth: clothMat}, sound: (k, v, p, hz) => sfx(k, v, p, hz), me: () => me, view: () => view, crewBody: body,
+  if (typeof makeMoments === 'function') fun = makeMoments({T, V, piece, one, scene, cam, guys, eye, glow, flare, paper, mats: {plane: planeMat, shiny: shinyMat, cloth: clothMat}, sound: (k, v, p, hz) => sfx(k, v, p, hz), say, laugh, me: () => me, view: () => view, crewBody: body,
     soap: new T.MeshStandardMaterial({color: '#dff1ff', transparent: true, opacity: .36, roughness: .04, depthWrite: false}), aisleFree: () => job.at === 'home' && !cabin.call && !strollers().length && job.next - clock > 18, holdCart: () => { if (job.at === 'home') job.next = Math.max(job.next, clock + 30); }, crewFree: () => job.at === 'home' && !cabin.call && !strollers().length && job.next - clock > 26,
     sendCrew: g => { job.party = g; job.sing = false; }, crewHere: () => job.at === 'sing', crewAt: () => V(crew.position.x, 1.3, job.z), crewHands: () => { const q = lady.hold.getWorldPosition(V(0, 0, 0)); body.worldToLocal(q); return q.setX(0); }, crewSings: on => { job.sing = on; if (!on && !fun.name()) job.party = null; }, crewDone: () => { job.party = null; job.next = Math.max(job.next, clock + 20); }}); cabin.fun = fun;
 
@@ -819,7 +819,7 @@ function buildCabin() {
   const NEXT = {5: [4, 3, 2, 1, 0], 4: [3, 5, 2, 1, 0], 3: [4, 2, 5, 1, 0]}, tagTex = name => board(320, 88, (x, w, h) => { x.clearRect(0, 0, w, h); x.font = '800 44px "Nunito","Segoe UI",sans-serif'; const l = Math.min(w - 8, x.measureText(name).width + 44); x.fillStyle = '#fff'; x.beginPath(); x.roundRect((w - l) / 2, 8, l, 68, 34); x.fill(); x.fillStyle = '#28304e'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, w / 2, 44, w - 44); });
   function dress(g, key, make) {
     if (g.wears === key) return; g.wears = key; if (g.walk) sitDown(g); if (g.reach) endReach(g); const a = g.p, b = make(); for (const m of Object.values(a.extra)) m.removeFromParent(); g.seat.remove(a.g); b.g.scale.setScalar(SCALE); b.g.position.set(0, BY, .01); g.seat.add(b.g); b.hold.add(g.cup); if (g.fork) b.hold.add(g.fork);
-    if (!a.neck.visible) hideFace(b); Object.assign(g, b, {p: b, head: b.name}); b.setLod(a.lod || 'far'); stale = true;
+    if (!a.neck.visible) hideFace(b); Object.assign(g, b, {p: b, head: b.name}); g.voice = g.peer ? {...voiceOf('', g.peer.name.length), who: lookOf(g.peer.who).girl ? 'girl' : 'boy'} : g.own; b.setLod(a.lod || 'far'); stale = true;
   }
   const dressUp = (g, who, wear) => { const l = [...Object.values(wear), hairOf(who)]; need(l, () => seatFriends()); const h = g.peer ? undefined : Math.floor(S.mins / 60); dress(g, who + wearText(wear) + missing(l).length + (l.includes('studymedal') ? h : ''), () => avatar(who, wear, h)); };      // a thing that is still loading is put on as soon as it's here
   function seatFriends(list = mates) {
@@ -834,7 +834,7 @@ function buildCabin() {
   };
   cabin.seatPic = (wear, done) => { if (wear || shot) { shot = wear && {wear, done, n: 0}; clearView(!!shot); applyView(); } };
   cabin.friends = seatFriends; cabin.wave = id => { const g = guys.find(q => id ? q.peer?.id === id : q === mine()); if (g && !g.walk) { g.waveAt = clock; if (!id) for (const q of guys) if (q.peer) q.watch = {p: headOf(g).clone(), till: clock + 2.8, happy: true};      // friends look at you when you wave
-    if (id && S.phase === 'break') nearSound(g, 'laugh', .4, 6); } };
+    if (id && S.phase === 'break') nearSay(g, laugh(g), .4, 6); } };
   const photo = (w, list, tune) => {             // small pictures made with the same models
     const room = new T.Scene(), eye2 = new T.PerspectiveCamera(24, 1, .1, 50), to = new T.WebGLRenderTarget(w, w), sun2 = new T.DirectionalLight('#fff4e2', .85), skin = std({roughness: .6}), out = [], px = new Uint8Array(w * w * 4); eye2.position.set(0, .05, 7.6); eye2.lookAt(0, -.12, 0); sun2.position.set(2, 3, 5); room.add(new T.HemisphereLight('#ffffff', '#b9a9b4', .75), sun2); tune?.(room, eye2);
     for (const q of list) { const parts = []; q.traverse(o => { if (o.isMesh && !o.material.map) o.material = skin; else if (o.d) parts.push(o); }); const lent = parts.filter(o => !o.look.geo); for (const o of parts) o.add(new T.Mesh(o.geometry, skin)); room.add(q); renderer.setRenderTarget(to); renderer.render(room, eye2); renderer.readRenderTargetPixels(to, 0, 0, w, w, px); room.remove(q); for (const o of lent) { o.look.geo?.dispose(); o.look.geo = null; } const c = document.createElement('canvas'); c.width = c.height = w; const x = c.getContext('2d'), d = x.createImageData(w, w); for (let y = 0; y < w; y++) for (let i = 0; i < w * 4; i++) { const v = px[(w - 1 - y) * w * 4 + i] / 255; d.data[y * w * 4 + i] = i % 4 === 3 ? 255 : 255 * (v < .0031 ? v * 12.92 : 1.055 * v ** .4167 - .055); } x.putImageData(d, 0, 0); out.push(c); }

@@ -22,7 +22,7 @@ let duck = null; const quietBus = () => { if (!duck) { duck = ac.createGain(); d
 function playSound() {
   if (!ac) return;
   noise ||= flightNoise(ac, quietBus()); const t = ac.currentTime, on = S.phase !== 'idle' && S.sound !== 'off' && !S.pausedAt && !cabin.away, v = (S.vol / 100) ** 2;
-  noise.master.gain.setTargetAtTime(on ? v : 0, t, .6); noise.brown.gain.setTargetAtTime(S.sound === 'brown' ? .9 : 0, t, .3); const calm = lightMode() === 'midnight', slow = S.light === 'auto' && hushed !== calm && hushed !== null; hushed = calm; noise.plane.gain.setTargetAtTime(S.sound === 'plane' ? calm ? .5 : .8 : 0, t, slow ? 20 : .3); shopMusic();
+  noise.master.gain.setTargetAtTime(on ? v : 0, t, .6); noise.brown.gain.setTargetAtTime(S.sound === 'brown' ? .9 : 0, t, .3); const calm = bedtime(), slow = S.light === 'auto' && hushed !== calm && hushed !== null; hushed = calm; noise.plane.gain.setTargetAtTime(S.sound === 'plane' ? calm ? .5 : .8 : 0, t, slow ? 20 : .3); shopMusic();
 }
 let song = null, tune = null;                      // the guitar in the shop: loaded when you go in for the first time, then it goes round without a gap
 async function shopMusic() {
@@ -70,11 +70,14 @@ function burst(out, at, len, type, hz, q, gain, to, peak = .25) {     // a puff 
   g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(gain, t + len * peak); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(f).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + len + .02);
 }
 function tone(out, at, hz, len, gain, to) { const t = ac.currentTime + .01 + at, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(hz, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + .02); }
-function syllable(out, at, len, hz, gain) {        // a mumbled bit of speech: a buzzy tone through two mouth shapes
-  const t = ac.currentTime + .01 + at, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(hz * (.95 + Math.random() * .14), t); o.frequency.linearRampToValueAtTime(hz * (.85 + Math.random() * .25), t + len);
-  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(gain, t + len * .3); g.gain.linearRampToValueAtTime(.0001, t + len);
-  for (const [f0, f1, q, v] of [[280, 420, 5, 1], [850, 900, 7, .45]]) { const f = ac.createBiquadFilter(), k = ac.createGain(); f.type = 'bandpass'; f.Q.value = q; f.frequency.value = f0 + Math.random() * f1; k.gain.value = v; o.connect(f).connect(k).connect(g); }
-  g.connect(out); o.start(t); o.stop(t + len + .02);
+/* somebody says a line. Lines that were said before are kept, that is all the work there is. Gives back the sound that plays, or nothing if it can't be heard */
+const spoken = new Map(); function speech(v, line, note = 0) {
+  const key = [v.who, v.f, v.size, v.seed, note, line].join('|'); let b = spoken.get(key); spoken.delete(key);
+  if (!b) { const x = babble(22050, v.who, line, {...v, note}); b = ac.createBuffer(1, x.length, 22050); b.copyToChannel(x, 0); } spoken.set(key, b); if (spoken.size > 40) spoken.delete(spoken.keys().next().value); return b;
+}
+function say(v, line, vol, pos, note) {
+  if (!littleOn() || !line) return null; const out = spot(pos); if (!out) return null;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = speech(v, line, note); g.gain.value = .14 * vol * loud() * (pos ? .35 : 1); s.connect(g).connect(out); s.start(); return s;
 }
 function sfx(kind, vol, pos, hz) {
   if (!ac || (kind === 'nope' ? 0 : !littleOn())) return;
@@ -89,8 +92,6 @@ function sfx(kind, vol, pos, hz) {
     case 'flush': tone(out, 0, 95, .14, .3 * v, 60); burst(out, .1, 1.1, 'bandpass', 1500, .6, 1.1 * v, 520, .12); return burst(out, .35, 1.9, 'lowpass', 620, .7, .7 * v, 190, .2);
     case 'tap': return burst(out, 0, 1.3, 'highpass', 2600, .5, .09 * v, 0, .15);
     case 'cough': for (const d of [0, .27]) { burst(out, d, .16, 'bandpass', 760, 1.1, .5 * v, 420, .1); tone(out, d, hz * .8, .1, .08 * v, hz * .55); } return;
-    case 'laugh': for (let i = 0; i < 4; i++) syllable(out, i * .17, .11, hz * (1.5 - i * .09), .42 * v); return;
-    case 'say': return syllable(out, 0, .1 + Math.random() * .08, hz, .3 * v);
     case 'rattle': for (let i = 0; i < 7; i++) burst(out, i * .11 + Math.random() * .07, .035, 'bandpass', 1300 + Math.random() * 1500, 6, .1 * v); return;
     case 'creak': { const n = 5 + Math.floor(Math.random() * 4), f = 150 + Math.random() * 60; let at = 0; for (let i = 0; i < n; i++) { tone(out, at, f * (1 + i * .03), .05, .05 * v, f * .8); burst(out, at, .03, 'bandpass', 620 + i * 25, 5, .16 * v); at += .045 + .02 * Math.sin(i / n * Math.PI) + Math.random() * .012; } return; }
     case 'tick': burst(out, 0, .014, 'bandpass', 1250, 3, .34 * v); return tone(out, 0, 240, .05, .06 * v, 170);
@@ -106,10 +107,10 @@ function sfx(kind, vol, pos, hz) {
   }
 }
 let pa = 0;
+const PILOT = {who: 'man', f: .72, size: .94, seed: 4}, PA = ['hello everybody, this is your captain. we have a nice flight today, so sit back and enjoy your book.', 'good day, this is your captain speaking. the weather is good, the coffee is hot. have a nice flight.', 'hello from the cockpit. everything looks good up here, we wish you a calm flight.'];
 function captain(sec, wait = 1.7) {                            // a few seconds of muffled speaker voice after the chime
   if (!sec || !littleOn() || ac.currentTime < pa) return; const t0 = wait, v = loud();
   const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 480; lp.type = 'lowpass'; lp.frequency.value = 1900; sh.curve = Float32Array.from({length: 65}, (_, i) => Math.tanh((i / 32 - 1) * 3)); g.gain.value = .045 * v; sh.connect(hp).connect(lp).connect(g).connect(ac.destination);
-  burst(sh, t0 - .15, sec + .4, 'bandpass', 1500, .6, .05, 0, .1); let t = t0; while (t < t0 + sec) { const word = 1 + Math.floor(Math.random() * 4); for (let i = 0; i < word; i++) { const l = .1 + Math.random() * .08; syllable(sh, t, l, 108, .8); t += l * .95; } t += Math.random() < .2 ? .38 : .07; }
-  pa = ac.currentTime + t + 1;
+  burst(sh, t0 - .15, sec + .4, 'bandpass', 1500, .6, .05, 0, .1); const s = ac.createBufferSource(); s.buffer = speech(PILOT, PA[Math.floor(Math.random() * PA.length)]); s.connect(sh); s.start(ac.currentTime + t0); pa = ac.currentTime + t0 + s.buffer.duration + 1;
 }
 for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { const had = ac; wake(); if (!had) playSound(); }, true);   // browsers only allow sound after a tap

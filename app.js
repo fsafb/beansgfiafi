@@ -181,18 +181,19 @@ function readMate(id, d, now) {
 }
 const canJoin = (s, m, now) => s.phase === 'idle' && m.stage === 'focus' && !m.over && !m.paused && m.end - now > MIN;
 function joinFlight(s, m, now) { if (!canJoin(s, m, now)) return false; takeOff(s, now); s.round = s.rounds; s.endAt = m.end; s.once = m.brk; s.msg = `You fly with ${m.name}. Same landing, same break.`; return true; }
-const byHour = h => h >= 8 && h < 18 ? 'day' : h >= 23 || h < 5 ? 'midnight' : h < 8 ? 'morning' : 'night';
-/* the little lamps. The attendant asks once per night, on the last break before midnight, so they are there when it gets dark. If there was none, on the next one. desk = one stands on your table, lamp = it is on */
+const bySun = (alt, am) => alt >= 4 ? 'day' : alt < -7 ? 'midnight' : am ? 'morning' : 'night';      // alt: how many degrees the sun is over the horizon, am: is it still going up
+/* the little lamps. The attendant asks once per night, on the last break before it gets dark, so they are there in time. dark = when that is, 0 = not soon. If there was none, on the next one. desk = one stands on your table, lamp = it is on */
 const nightOf = t => dayKey(t - 12 * 60 * MIN);                             // a night goes from noon to noon
-function lampDue(s, now, mode) {
-  if (s.phase !== 'break' || s.asked === nightOf(now)) return false; if (mode === 'midnight') return true; if (s.light !== 'auto' || new Date(now).getHours() < 18) return false;
-  const dark = new Date(now).setHours(23, 0, 0, 0); return now < dark && s.endAt + s.focusMin * MIN >= dark;
+function lampDue(s, now, mode, dark) {
+  if (s.phase !== 'break' || s.asked === nightOf(now)) return false; if (mode === 'midnight') return true;
+  return s.light === 'auto' && now < dark && s.endAt + s.focusMin * MIN >= dark;
 }
 function giveLamp(s, now, on) { s.asked = s.night = nightOf(now); s.desk = on !== false; s.lamp = !!on; }      // on: true = yes, false = no, null = no answer, then it stands there switched off
 function lampSwitch(s, now, on) { s.desk = s.lamp = on; if (on) s.night = nightOf(now); }      // the switch in the settings puts it there or takes it away, a tap on the lamp only turns the light on or off
 function lampBack(s, now) { if (!s.desk || s.night === nightOf(now)) return false; s.desk = false; return true; }      // in the morning she collects them
 //</logic>
-const lightMode = () => S.light === 'auto' ? byHour(new Date().getHours()) : S.light;
+let sunNow = {}; const lightMode = () => { if (S.light !== 'auto') return S.light; const k = Math.floor(Date.now() / 20000); if (sunNow.k !== k) { const {alt, am} = SUN.at(new Date()); sunNow = {k, mode: bySun(alt, am)}; } return sunNow.mode; };      // Auto is the real sun where you are
+const bedtime = () => { const h = new Date().getHours(); return S.light === 'midnight' || S.light === 'auto' && (h >= 23 || h < 5); };      // dark at 5 pm in winter doesn't mean that everybody sleeps
 
 /* ================= page ================= */
 const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };

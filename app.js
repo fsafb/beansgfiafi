@@ -159,7 +159,7 @@ const SETS = {'Pilot': ['pilot', 'aviator', 'uniform', 'camera'], 'Cozy winter':
   'Among the stars': ['planetring', 'starcheeks', 'galaxyhoodie', 'starcape'],
   'Captain of the skies': ['goldaviator', 'captaincoat', 'watch', 'angelwings']};
 const hoursOf = id => ITEMS[id][5] || 0, roped = (s, id) => s.mins < hoursOf(id) * 60, minutesTo = (s, id) => Math.max(0, ITEMS[id][1] - s.beans, hoursOf(id) * 60 - s.mins);      // how much more studying until it can be yours
-const SHOP_AFTER = 90, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);                       // minutes of study before the shop opens
+const SHOP_AFTER = 25, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);                       // minutes of study before the shop opens
 const studied = (s, now) => Math.max(Object.values(s.log[dayKey(now)] || {}).reduce((a, b) => a + b, 0), s.trips.reduce((a, t) => a + (t.at > now - 12 * 60 * MIN ? t.m : 0), 0));      // today, or the last 12 hours if you study past midnight
 const shopOpen = (s, now) => s.phase === 'break' && left(s, now) > 0 && studied(s, now) >= SHOP_AFTER;
 const canBuy = (s, id) => has(ITEMS, id) && !s.own.includes(id) && s.beans >= ITEMS[id][1] && !roped(s, id);
@@ -298,7 +298,7 @@ const views = [...document.querySelectorAll('[data-view]')], showView = () => vi
 views.forEach(b => b.addEventListener('click', () => { S.view = b.dataset.view; cabin.setView(); showView(); save(); }));
 const pops = [...document.querySelectorAll('#tools [aria-controls]')], openPop = b => { pops.forEach(p => { const on = p === b && p.getAttribute('aria-expanded') !== 'true'; p.setAttribute('aria-expanded', on); $(p.getAttribute('aria-controls')).hidden = !on; }); if (!$('popFriends').hidden) { showLook(); showMates(); } showId(); showInvite(); };
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { const t = pops.find(p => p.getAttribute('aria-expanded') === 'true'); openPop(null); (slim() ? $('openMenu') : t)?.focus(); }));
-pops.forEach(b => b.addEventListener('click', () => openPop(b))); addEventListener('keydown', e => { if (e.key === 'Escape') openPop(null); }); $('cabin').addEventListener('pointerdown', () => openPop(null));
+pops.forEach(b => b.addEventListener('click', () => b.id === 'shopTop' && mayShop() ? goShop() : openPop(b)));      /* the Shop button goes straight in when it's open, and says what is missing when it's not */  addEventListener('keydown', e => { if (e.key === 'Escape') openPop(null); }); $('cabin').addEventListener('pointerdown', () => openPop(null));
 $('full').hidden = !document.fullscreenEnabled; $('full').addEventListener('click', () => { (document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen())?.catch(() => { $('full').hidden = true; }); });
 new ResizeObserver(() => $('stage').style.setProperty('--under', $('top').offsetHeight + 20 + 'px')).observe($('top'));     // camera buttons sit under the message on narrow windows
 

@@ -260,7 +260,12 @@ function openStore(root, leaveShop) {
    It is loaded and built at the beginning of a break when it is open for you, so the button works right away. It stays there until the break ends. Never while you study */
 let store = null, going = false, peeking = false, parked = null, building = null, buildAt = 0, hurry = false;
 const mayShop = () => !!cabin.friends && (shopOpen(S, Date.now()) || peeking && S.phase === 'idle'), pause = ms => new Promise(r => setTimeout(r, ms));
+function shopNote() {                              // the lock on the Shop button, and what its little page says
+  const now = Date.now(), had = studied(S, now), need = Math.ceil(SHOP_AFTER - had), open = mayShop(); $('shopTop').hidden = !cabin.friends; $('shopTop').classList.toggle('locked', !open); if ($('popShop').hidden) return;
+  put('shopSay', open ? 'The shop is open until your break ends.' : need > 0 ? `Study ${need} more ${need === 1 ? 'minute' : 'minutes'} today, then it opens on your next break.` : 'You studied enough today. It opens on your next break.'); $('shopBar').style.setProperty('--p', Math.min(1, had / SHOP_AFTER).toFixed(3)); $('shopGoRow').hidden = !open;
+}
 function shopRow() {                               // called with every tick of the timer
+  shopNote();
   $('shopRow').hidden = !cabin.friends || !shopOpen(S, Date.now()); $('peekRow').hidden = !(Net.owner && cabin.friends && S.phase === 'idle'); if (store) { if (!mayShop()) leaveShop(); else store.clock(S.phase === 'break' ? left(S, Date.now()) : null); }
   else if (!mayShop()) { if (parked && !building) { parked.close(); parked = null; } bitten.clear(); } else if (!PHONE && cabin.ready && !parked && !building && !going && !document.hidden && S.phase === 'break' && left(S, Date.now()) > 20000 && Date.now() > buildAt) { buildAt = Date.now() + 30000; build(true).catch(e => console.warn(e.message)); }      // no connection: the button tries it again
 }
@@ -279,5 +284,5 @@ async function goShop() {
 function leaveShop() {
   if (!store) return; const s = store, box = $('shop'); store = null; peeking = false; cabin.away = null; box.classList.remove('in'); s.rest(); playSound(); setTimeout(() => { if (!store && !going) box.hidden = true; if ((PHONE || !mayShop()) && parked === s && !store && !building) { parked = null; s.close(); } }, 320); $('shopBtn').focus({preventScroll: true});
 }
-$('shopBtn').addEventListener('click', goShop); $('peek').addEventListener('click', () => { peeking = true; goShop(); });
+$('shopBtn').addEventListener('click', goShop); $('shopGo').addEventListener('click', goShop); $('shopTop').addEventListener('click', shopNote); $('peek').addEventListener('click', () => { peeking = true; goShop(); });
 addEventListener('keydown', e => { if (e.key === 'Escape') leaveShop(); }); new ResizeObserver(() => store?.size()).observe($('shop'));

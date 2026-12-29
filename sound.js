@@ -3,7 +3,7 @@ let ac, noise, hush, hushed = null;                // hushed: is the engine at i
 function wake() { try { ac ||= intro.ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) {} }
 /* iPhones cut the sound when you leave the browser, and after coming back it often stays frozen although it says it's running. First it is woken up again (intro.revive),
    and the first tap after that starts a completely new one, because that always works */
-const IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1; let stale = false;
+let stale = false;
 function renew() { const old = ac; stale = false; ac = noise = room = duck = tune = dong = null; pa = 0; old?.close().catch(() => {}); try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => {}); } catch (e) { return; } playSound(); }
 document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) stale = IPHONE; else intro.revive(ac); }); addEventListener('pageshow', e => { if (e.persisted && ac) intro.revive(ac); });
 let windLoop = null;
@@ -116,7 +116,7 @@ let pa = 0;
 const PILOT = {who: 'man', f: .72, size: .94, seed: 4}, PA = ['hello everybody, this is your captain. we have a nice flight today, so sit back and enjoy your book.', 'good day, this is your captain speaking. the weather is good, the coffee is hot. have a nice flight.', 'hello from the cockpit. everything looks good up here, we wish you a calm flight.'];
 function captain(sec, wait = 1.7) {                            // a few seconds of muffled speaker voice after the chime
   if (!sec || !littleOn() || ac.currentTime < pa) return; const t0 = wait;
-  const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 480; lp.type = 'lowpass'; lp.frequency.value = 1900; sh.curve = Float32Array.from({length: 65}, (_, i) => Math.tanh((i / 32 - 1) * 3)); g.gain.value = .045 * talkLoud(); sh.connect(hp).connect(lp).connect(g).connect(ac.destination);
+  const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 480; lp.type = 'lowpass'; lp.frequency.value = 1900; sh.curve = Float32Array.from({length: 65}, (_, i) => Math.tanh((i / 32 - 1) * 3)); g.gain.value = .02 * talkLoud(); /* just over the engine, he comes on by himself */ sh.connect(hp).connect(lp).connect(g).connect(ac.destination);
   burst(sh, t0 - .15, sec + .4, 'bandpass', 1500, .6, .05, 0, .1); const s = ac.createBufferSource(); s.buffer = speech(PILOT, PA[Math.floor(Math.random() * PA.length)]); s.connect(sh); s.start(ac.currentTime + t0); pa = ac.currentTime + t0 + s.buffer.duration + 1;
 }
 for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { if (stale && e !== 'pointerdown' && !intro.on) return renew(); const had = ac; wake(); if (!had) playSound(); }, true);   // browsers only allow sound after a tap

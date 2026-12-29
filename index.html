@@ -185,6 +185,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
     <fieldset class="seg" data-pick="sound"></fieldset>
     <label class="row" for="vol"><span>Volume<small>The dong for breaks always stays loud.</small></span><input id="vol" type="range" min="0" max="100"></label>
     <label class="row" for="little"><span>People and cabin sounds</span><input id="little" type="checkbox"></label>
+    <label class="row" id="silentRow" for="silent" hidden><span>Sound in silent mode<small>Music from other apps stops while this is on.</small></span><input id="silent" type="checkbox"></label>
     <label class="row" for="music"><span>Music<small>In the shop and on the start screen.</small></span><input id="music" type="checkbox"></label>
     <h3>Graphics</h3>
     <label class="row" for="shader"><span>Shader</span><input id="shader" type="checkbox"></label>
@@ -224,6 +225,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
     <h3>Last 7 days</h3>
     <div id="days" aria-label="Minutes studied in the last 7 days"></div>
   </section>
+  <button type="button" id="openView" class="glass" aria-expanded="false" aria-controls="views">My seat</button><button type="button" id="openMenu" class="glass" aria-expanded="false" aria-controls="tools">Menu</button>
   <div id="views" class="glass" role="group" aria-label="Camera view">
     <button type="button" data-view="me">My seat</button><button type="button" data-view="cabin">Aisle</button><button type="button" data-view="buddy">Buddy</button><button type="button" data-view="window">Window</button><button type="button" data-view="above">Above</button><button type="button" data-view="back">Back</button>
   </div>
@@ -259,12 +261,35 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
 @media (max-width:840px){#views{bottom:auto;top:var(--under)}}
 @media (max-width:640px){#msg{max-width:none;font-size:13px}#top{flex-direction:column-reverse;align-items:stretch}#tools{align-self:flex-end}.deck{left:12px;width:auto}#views{right:12px;justify-content:space-between}#views button{padding:6px 5px;font-size:13px}#tools button{padding:6px 9px}.deck{max-height:calc(100% - var(--under) - 58px)}}
 @media (max-height:520px) and (min-width:641px){.deck{max-height:calc(100% - 72px)}#views{max-width:calc(100% - 380px)}#views button{padding:6px 7px;font-size:13px}}
+#sum,#openView,#openMenu{display:none}
+/* phones: the time stays, the rest opens with a tap (app.js, "phones") */
+.phone{--under:12px!important;min-height:0!important}
+.phone #openView,.phone #openMenu{display:block;position:absolute;top:12px;border:0;border-radius:22px;min-height:44px;padding:0 17px;font-weight:800;font-size:15px}
+.phone #openView{left:12px}.phone #openMenu{right:12px}
+.phone #openView::after{content:"";display:inline-block;width:7px;height:7px;margin:0 1px 3px 9px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.phone #top{position:static}
+.phone #views,.phone #tools{display:none}
+.phone #views.open,.phone #tools.open{display:flex;flex-direction:column;align-items:stretch;position:absolute;top:62px;bottom:auto;gap:2px;padding:6px;z-index:2;max-width:none;max-height:calc(100% - 74px);overflow-y:auto}
+.phone #views.open{left:12px;right:auto}.phone #tools.open{right:12px;left:auto}
+.phone #views.open button,.phone #tools.open button{padding:11px 18px;min-height:44px;font-size:15px;text-align:left;flex:none}
+.phone #msg{position:absolute;left:50%;bottom:calc(var(--deck,120px) + 22px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);text-align:center;font-size:14px;transition:opacity .4s}
+.phone #msg.gone{opacity:0;pointer-events:none}
+.phone .deck{left:12px;right:12px;width:auto;padding:12px 16px 8px;gap:4px 9px;max-height:calc(100% - 80px)}
+.phone .deck:not(.shut){gap:9px}
+.phone .deck.shut>.row:first-child,.phone .deck.shut>#subject,.phone .deck.shut>#setup,.phone .deck.shut>#parkForm,.phone .deck.shut>#addRow,.phone .deck.shut>#breakRow,.phone .deck.shut>#landRow,.phone .deck.shut>#parked{display:none}
+.phone .deck input,.phone .sheet input,.phone dialog input{font-size:16px} /* smaller than 16 and an iPhone zooms in when you type */
+.phone #sum{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;background:none;border:0;padding:0;color:var(--muted);font-size:14px;text-align:left;width:100%}
+#sum span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sum i{flex:none;width:9px;height:9px;border:solid var(--muted);border-width:2px 0 0 2px;transform:rotate(45deg);margin:4px 6px 0 0}.deck:not(.shut) #sum i{transform:rotate(225deg);margin-top:-4px}
+@media (min-width:500px) and (orientation:landscape){.phone .deck{left:auto;width:min(330px,calc(100% - 24px));max-height:calc(100% - 24px)}.phone .deck:not(.shut){gap:5px;padding:7px 16px;z-index:1}.phone .deck:not(.shut) #sum{min-height:28px}.phone .deck:not(.shut)>.row:first-child,.phone:has(.deck:not(.shut)) #openMenu{display:none}
+.phone #msg{left:12px;bottom:12px;transform:none;max-width:calc(100% - 366px);text-align:left}.phone #views.open,.phone #tools.open{flex-direction:row}.phone #views.open button,.phone #tools.open button{padding:11px 14px}}
 @media (max-width:359px){#tools{gap:0}#tools button{padding:6px 7px;font-size:13px}#views button{padding:6px 3px;font-size:12px}.deck{padding:12px}.deck button{padding-left:6px;padding-right:6px}#addMin{width:48px}.btns.small button{font-size:13px}}
 </style>
   <section class="deck glass">
     <div class="row"><span id="phase">Boarding</span><span class="pill"><span class="bean"></span><span id="beans">0</span> beans · <span id="flights">0 flights</span></span></div>
     <div class="row"><div id="time">25:00</div>
       <div class="btns"><button id="go" type="button">Take off</button><button id="hold" type="button" class="soft">Pause</button></div></div>
+    <button type="button" id="sum" aria-expanded="false"><span id="sumText"></span><i></i></button>
     <input id="subject" type="text" maxlength="40" list="past" placeholder="What are you studying?" aria-label="What are you studying?"><datalist id="past"></datalist>
     <div class="times" id="setup">
       <label for="focusMin">Study min <input id="focusMin" type="number" min="1" max="180" value="25"></label>

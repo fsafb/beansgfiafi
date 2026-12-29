@@ -1,7 +1,9 @@
 /* The start screen. It comes before all the big files. A bean stands on the diving board: the first tap makes him jump, and that tap also switches the sound on.
    Then the bar fills with what has really arrived, and the second tap takes you to your seat. If nobody taps he jumps by himself, so the timer can always be reached.
    Behind it the cabin gets ready and then stands still (intro.on), so nothing is drawn twice */
-const intro = {on: true, revive(c, tries = 4) {      // after you were away: is the clock of the sound really moving? If not, off and on again
+const IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1;
+const intro = {on: true, session(on) { try { if (IPHONE && navigator.audioSession) navigator.audioSession.type = on ? 'playback' : 'auto'; } catch (e) {} },      // playback = like a video, so it can be heard in silent mode too, but it stops music from other apps
+  revive(c, tries = 4) {      // after you were away: is the clock of the sound really moving? If not, off and on again
   if (document.hidden || c.state === 'closed' || !c.currentTime) return; if (c.state !== 'running') c.resume().catch(() => {}); const t = c.currentTime;
   setTimeout(() => { if (document.hidden || c.state === 'closed' || c.currentTime !== t) return; c.suspend().catch(() => {}); setTimeout(() => { if (c.state !== 'closed') c.resume().catch(() => {}); if (tries > 1) intro.revive(c, tries - 1); }, 250); }, 350); }};
 {
@@ -87,7 +89,7 @@ const SND = (() => { let seed = 7; const rnd = () => (seed = (seed * 16807) % 21
     start: SR => { const c = new Float32Array(SR * 2.6), note = (at, f, g, d) => add(c, SR, at, d * 6, t => g * Math.min(1, t / .002) * (Math.sin(TAU * f * t) * Math.exp(-t / d) + .3 * Math.sin(TAU * f * 3.93 * t) * Math.exp(-t / (d * .22)) + .1 * Math.sin(TAU * f * 9.2 * t) * Math.exp(-t / .015))); NOTES.forEach((f, i) => note(i * .085, f, .5 + i * .08, .22 + i * .05)); add(c, SR, .36, 2.1, t => { const f = NOTES[3]; return .16 * Math.min(1, t / .004) * Math.exp(-t / .55) * (Math.sin(TAU * f * 2 * t) + .35 * Math.sin(TAU * f * 4.02 * t) * Math.exp(-t / .2)); }); return peak([c], .6); }
   }; })();
 const vol = () => (Math.min(100, Math.max(0, saved().vol ?? 50)) / 100) ** 1.5 * .9 || 0, small = () => ac && ac.state === 'running' && saved().little !== false && saved().sound !== 'off' && vol() > 0;      // small: the same switch as for the cabin sounds
-let ac, out, song, now = null, went = false; try { ac = intro.ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = vol() / .8; out.connect(ac.destination); } catch (e) {}
+let ac, out, song, now = null, went = false; intro.session(saved().silent !== false); try { ac = intro.ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = vol() / .8; out.connect(ac.destination); } catch (e) {}
 if (ac && saved().music !== false) song = new Promise((yes, no) => { const s = document.createElement('script'); s.async = true; s.fetchPriority = 'low'; s.src = 'title.js'; s.onload = yes; s.onerror = no; document.head.append(s); }).then(() => { const b = Uint8Array.from(atob(TITLE.mp3), c => c.charCodeAt(0)).buffer; TITLE.mp3 = ''; return ac.decodeAudioData(b); }).catch(() => null);
 const music = async () => { const b = await song; if (!b || now || ac.state !== 'running' || !root.isConnected || went) return; const src = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; src.buffer = b; src.loop = true; src.loopStart = TITLE.from; src.loopEnd = TITLE.to; g.gain.value = 0; g.gain.setTargetAtTime(document.hidden ? 0 : vol(), t, .5); src.connect(g).connect(ac.destination); src.start(); now = {src, g}; };
 const fade = () => { const t = ac.currentTime; now.g.gain.setTargetAtTime(0, t + 2.5, 2.2); now.src.stop(t + 16); };      // it goes on for a moment in the cabin

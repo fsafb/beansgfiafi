@@ -3,7 +3,7 @@ const KEY = 'beanliner-v1';
 /* ================= timer rules (no page access in here, so they can be tested alone) ================= */
 //<logic>
 const S = {beans: 0, flights: 0, focusMin: 25, breakMin: 5, rounds: 1, round: 0, phase: 'idle', startAt: 0, endAt: 0, pausedAt: 0, began: 0, over: false, ext: 0, last: false, sat: 0, lastAt: 0,
-           light: 'auto', sound: 'plane', vol: 50, view: 'cabin', seat: 'window', little: true, desk: false, lamp: true, night: '', asked: '', blue: false, shader: true, hand: false, perf: 'high', quality: 'auto', fps: 'auto', blur: true, beams: true, blind: 'open', screen: 'on', music: true, own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, bag: [], name: '', who: 'b100', once: 0, pid: '', flew: 0, known: 0, knownF: 0, changed: 0, addMin: 15, subject: '', log: {}, trips: [], parked: [], msg: 'Boarding complete. Set your times and take off.'};
+           light: 'auto', sound: 'plane', vol: 50, view: 'cabin', seat: 'window', little: true, silent: true, desk: false, lamp: true, night: '', asked: '', blue: false, shader: true, hand: false, perf: 'high', quality: 'auto', fps: 'auto', blur: true, beams: true, blind: 'open', screen: 'on', music: true, own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, bag: [], name: '', who: 'b100', once: 0, pid: '', flew: 0, known: 0, knownF: 0, changed: 0, addMin: 15, subject: '', log: {}, trips: [], parked: [], msg: 'Boarding complete. Set your times and take off.'};
 const MIN = 60000, EXTRA_BREAKS = 2, OVER_MAX = 180;
 const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const clockNow = (s, now) => s.pausedAt || now;                             // a paused flight stands still
@@ -213,6 +213,7 @@ function render() {
   const n = EXTRA_BREAKS - S.ext; $('more').setAttribute('aria-disabled', !n); put('more', n ? `+5 min (${n} left)` : 'you getting greedy');
   $('landRow').hidden = idle; shopRow(); $('land').hidden = !focus || S.over; $('call').setAttribute('aria-disabled', !brk || S.last); $('call').classList.toggle('on', !!cabin.call); put('call', cabin.call === 'coming' ? 'She is coming' : cabin.call === 'here' ? 'She is here' : 'Call attendant');
   $('parked').hidden = focus || !S.parked.length; mateRow(); showGift(); tellRoom(); if (!$('popFriends').hidden) showMates();
+  slimText();
   document.title = idle ? 'Bean Air' : t + ' · Bean Air';
 }
 function showLog() {
@@ -273,20 +274,37 @@ const PICK = {
   fps: ['Frames per second', {auto: 'Auto', 30: '30', 60: '60'}, () => cabin.tune?.()]};
 const FIRST = Object.fromEntries(Object.keys(PICK).map(k => [k, S[k]])), LEVEL = {phone: 'Made for phones and tablets. Smooth when you look around and easy on the battery.', high: 'The best picture, as sharp as your computer can keep smooth.', mid: 'Looks almost the same, just a bit softer. Runs at 30 on breaks too.', low: 'For weak laptops or a low battery. Softer picture, without window reflections and blurry background.'};
 function showSettings() {
-  for (const k in PICK) document.querySelectorAll(`[name=set-${k}]`).forEach(i => { i.checked = i.value === String(S[k]); }); for (const id of ['little', 'music', 'lamp', 'blue', 'shader', 'beams', 'blur']) $(id).checked = S[id]; $('lamp').checked = S.desk; $('beams').disabled = !S.shader; $('blur').disabled = !S.shader || S.perf === 'low'; put('perfText', LEVEL[S.perf] || LEVEL.high);
+  for (const k in PICK) document.querySelectorAll(`[name=set-${k}]`).forEach(i => { i.checked = i.value === String(S[k]); }); for (const id of ['little', 'music', 'silent', 'lamp', 'blue', 'shader', 'beams', 'blur']) $(id).checked = S[id]; $('lamp').checked = S.desk; $('beams').disabled = !S.shader; $('blur').disabled = !S.shader || S.perf === 'low'; put('perfText', LEVEL[S.perf] || LEVEL.high);
 }
 document.querySelectorAll('[data-pick]').forEach(f => { const k = f.dataset.pick, [name, opts, then] = PICK[k], row = el('div'); f.append(...name ? [el('legend', name)] : [], row); for (const [v, text] of Object.entries(opts).sort((a, b) => (b[0] === 'auto') - (a[0] === 'auto'))) { const l = el('label', text), i = el('input'); i.type = 'radio'; i.name = 'set-' + k; i.value = v; i.addEventListener('change', () => { S[k] = v; save(); then?.(); }); l.append(i); row.append(l); } });
-for (const id of ['little', 'music', 'lamp', 'blue', 'shader', 'beams', 'blur']) $(id).addEventListener('change', e => { if (id === 'lamp') lampSwitch(S, Date.now(), e.target.checked); else S[id] = e.target.checked; save(); showSettings(); if (id === 'shader') cabin.tune?.(); if (id === 'music') playSound(); });
+for (const id of ['little', 'music', 'silent', 'lamp', 'blue', 'shader', 'beams', 'blur']) $(id).addEventListener('change', e => { if (id === 'lamp') lampSwitch(S, Date.now(), e.target.checked); else S[id] = e.target.checked; save(); showSettings(); if (id === 'shader') cabin.tune?.(); if (id === 'music') playSound(); if (id === 'silent') intro.session(S.silent); });
+$('silentRow').hidden = !IPHONE || !navigator.audioSession;
 $('vol').addEventListener('input', e => { S.vol = +e.target.value; save(); playSound(); });
 for (const [id, yes] of [['giftYes', true], ['giftNo', false]]) $(id).addEventListener('click', () => answerGift(yes));
 $('wave').addEventListener('click', () => { waved = Date.now(); tellRoom(); cabin.wave?.(); S.msg = 'You waved.'; render(); });
-const views = [...document.querySelectorAll('[data-view]')], showView = () => views.forEach(b => b.setAttribute('aria-pressed', b.dataset.view === S.view));
+const views = [...document.querySelectorAll('[data-view]')], showView = () => views.forEach(b => { const on = b.dataset.view === S.view; b.setAttribute('aria-pressed', on); if (on) put('openView', b.textContent); });
 views.forEach(b => b.addEventListener('click', () => { S.view = b.dataset.view; cabin.setView(); showView(); save(); }));
 const pops = [...document.querySelectorAll('#tools [aria-controls]')], openPop = b => { pops.forEach(p => { const on = p === b && p.getAttribute('aria-expanded') !== 'true'; p.setAttribute('aria-expanded', on); $(p.getAttribute('aria-controls')).hidden = !on; }); if (!$('popFriends').hidden) { showLook(); showMates(); } showId(); showInvite(); };
-document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { const t = pops.find(p => p.getAttribute('aria-expanded') === 'true'); openPop(null); t?.focus(); }));
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { const t = pops.find(p => p.getAttribute('aria-expanded') === 'true'); openPop(null); (slim() ? $('openMenu') : t)?.focus(); }));
 pops.forEach(b => b.addEventListener('click', () => openPop(b))); addEventListener('keydown', e => { if (e.key === 'Escape') openPop(null); }); $('cabin').addEventListener('pointerdown', () => openPop(null));
 $('full').hidden = !document.fullscreenEnabled; $('full').addEventListener('click', () => { (document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen())?.catch(() => { $('full').hidden = true; }); });
 new ResizeObserver(() => $('stage').style.setProperty('--under', $('top').offsetHeight + 20 + 'px')).observe($('top'));     // camera buttons sit under the message on narrow windows
+
+/* phones: only the time stays on the screen, everything else opens with a tap. Not on a PC, not on an iPad */
+const deck = document.querySelector('.deck'), stage = $('stage'), hand = matchMedia('(pointer:coarse) and (max-width:640px),(pointer:coarse) and (max-height:520px)');
+function slim() { return stage.classList.contains('phone'); }
+function deckOpen(on) { deck.classList.toggle('shut', !on); $('sum').setAttribute('aria-expanded', on); slimText(); }
+function slimText() {                              // the small line under the time
+  if (!slim()) return; const own = S.subject.trim();
+  put('sumText', !deck.classList.contains('shut') ? 'Show less' : S.phase === 'idle' ? `${S.rounds > 1 ? S.rounds + ' × ' : ''}${S.focusMin} min · ${S.breakMin} min break · ${S.beans} beans` : $('phase').textContent + (S.phase === 'focus' ? own && ' · ' + own : S.parked.length ? ` · ${S.parked.length} parked ${S.parked.length > 1 ? 'thoughts' : 'thought'}` : ''));
+}
+const LISTS = [['openView', 'views'], ['openMenu', 'tools']], openList = id => LISTS.forEach(([b, l]) => { const on = b === id && !$(l).classList.contains('open'); $(l).classList.toggle('open', on); $(b).setAttribute('aria-expanded', on); });
+for (const [b, l] of LISTS) { $(b).addEventListener('click', () => openList(b)); $(l).addEventListener('click', () => openList(null)); }
+$('sum').addEventListener('click', () => { openList(null); deckOpen(deck.classList.contains('shut')); }); $('go').addEventListener('click', () => deckOpen(false));
+$('cabin').addEventListener('pointerdown', () => { openList(null); if (slim()) { document.activeElement?.blur(); deckOpen(false); } }); addEventListener('keydown', e => { if (e.key === 'Escape') { openList(null); deckOpen(false); } });
+const layout = () => { stage.classList.toggle('phone', hand.matches); openList(null); deckOpen(false); }; hand.addEventListener('change', layout); layout();
+new ResizeObserver(() => stage.style.setProperty('--deck', deck.offsetHeight + 'px')).observe(deck);
+{ let timer = 0; const show = () => { $('msg').classList.remove('gone'); clearTimeout(timer); timer = setTimeout(() => $('msg').classList.add('gone'), 6000); }; new MutationObserver(show).observe($('msg'), {childList: true, characterData: true, subtree: true}); addEventListener('boarded', show); show(); }      // messages stay for 6 seconds
 
 addEventListener('hashchange', () => { if (location.hash === '#owner') location.reload(); });
 

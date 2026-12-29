@@ -1,10 +1,15 @@
 /* All sound is made on the spot: flight noise, chimes, and small cabin sounds that come from where they happen. */
 let ac, noise, hush, hushed = null;                // hushed: is the engine at its softer midnight level?
 function wake() { try { ac ||= intro.ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) {} }
-/* iPhones cut the sound when you leave the browser, and after coming back it often stays frozen although it says it's running. First it is woken up again (intro.revive),
-   and the first tap after that starts a completely new one, because that always works */
-let stale = false;
-function renew() { const old = ac; stale = false; ac = noise = room = duck = tune = dong = null; pa = 0; old?.close().catch(() => {}); try { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => {}); } catch (e) { return; } playSound(); }
+/* iPhones cut the sound when you leave the browser, and sometimes in the middle of it too (a message, another app, headphones). It doesn't always come back by itself, even if it says it's running.
+   So every second the clock of the sound is checked, and if it stands still the sound is woken up. A tap also starts a new one, because that always works. The old one only goes when the new one really plays */
+let stale = false, stuck = 0, seen = 0, spare = null;
+function adopt(c) { const old = ac; ac = c; stale = false; stuck = 0; noise = room = duck = tune = dong = null; pa = 0; old?.close().catch(() => {}); playSound(); planDong(); }
+function renew() {
+  if (spare || intro.on) return; const old = ac, was = old.currentTime, until = Date.now() + 1500; let c; try { c = spare = new (window.AudioContext || window.webkitAudioContext)(); c.resume().catch(() => {}); } catch (e) { return; }
+  const look = () => { if (!stale && old.currentTime !== was) { spare = null; c.close().catch(() => {}); } else if (c.state === 'running' && c.currentTime > 0) { spare = null; adopt(c); } else if (Date.now() < until) setTimeout(look, 80); else { spare = null; c.close().catch(() => {}); } }; setTimeout(look, 80);
+}
+setInterval(() => { if (!ac || document.hidden || !ac.currentTime) return; const t = ac.currentTime; if (t !== seen) { seen = t; stuck = 0; return; } stuck++; wake(); if (stuck % 3 === 2) intro.revive(ac, 1); }, 1000);
 document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) stale = IPHONE; else intro.revive(ac); }); addEventListener('pageshow', e => { if (e.persisted && ac) intro.revive(ac); });
 let windLoop = null;
 function brownLoop(ctx, sec = 14, fade = 1) {      // random walk; the tail is blended into the start so the loop has no click
@@ -68,7 +73,7 @@ function spot(pos) {                               // an output that sits at a p
   if (!pos) return ac.destination; const e = cabin.ear?.(pos), d = e && Math.hypot(...e); if (!e || d > 9) return null;
   if (!room) { const n = ac.sampleRate * .45 | 0, b = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const x = b.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) x[i] = y += (Math.random() * 2 - 1 - y) * .22 * (1 - i / n); for (let i = 0; i < n; i++) x[i] *= Math.exp(-i / n * 6); } room = ac.createConvolver(); room.buffer = b; room.connect(ac.destination); }      // the soft echo of the cabin
   const back = Math.max(0, e[2] / Math.max(d, .01)), f = ac.createBiquadFilter(), p = ac.createPanner(), wet = ac.createGain(); f.type = 'lowpass'; f.Q.value = .4; f.frequency.value = 14000 * .11 ** back;      // ears point forward: what is behind you sounds duller and comes more from the room
-  p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = .9; p.rolloffFactor = 1.25; [p.positionX, p.positionY, p.positionZ].forEach((a, i) => a.value = e[i]); wet.gain.value = .15 + .45 * back; f.connect(p).connect(ac.destination); p.connect(wet).connect(room); return f;
+  p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = .9; p.rolloffFactor = 1.25; [p.positionX, p.positionY, p.positionZ].forEach((a, i) => a.value = e[i]); wet.gain.value = .15 + .45 * back; f.connect(p).connect(ac.destination); p.connect(wet).connect(room); setTimeout(() => { for (const n of [f, p, wet]) n.disconnect(); }, 9000); return f;      // tidied up when the sound is long over, so they don't pile up in hours of studying
 }
 function burst(out, at, len, type, hz, q, gain, to, peak = .25) {     // a puff of filtered noise
   if (!hush) { hush = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = hush.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
@@ -119,4 +124,4 @@ function captain(sec, wait = 1.7) {                            // a few seconds 
   const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain(), sh = ac.createWaveShaper(); hp.type = 'highpass'; hp.frequency.value = 480; lp.type = 'lowpass'; lp.frequency.value = 1900; sh.curve = Float32Array.from({length: 65}, (_, i) => Math.tanh((i / 32 - 1) * 3)); g.gain.value = .02 * talkLoud(); /* just over the engine, he comes on by himself */ sh.connect(hp).connect(lp).connect(g).connect(ac.destination);
   burst(sh, t0 - .15, sec + .4, 'bandpass', 1500, .6, .05, 0, .1); const s = ac.createBufferSource(); s.buffer = speech(PILOT, PA[Math.floor(Math.random() * PA.length)]); s.connect(sh); s.start(ac.currentTime + t0); pa = ac.currentTime + t0 + s.buffer.duration + 1;
 }
-for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { if (stale && e !== 'pointerdown' && !intro.on) return renew(); const had = ac; wake(); if (!had) playSound(); }, true);   // browsers only allow sound after a tap
+for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, () => { const had = ac; wake(); if (!had) playSound(); else if ((stale || stuck) && e !== 'pointerdown') renew(); }, true);   // browsers only allow sound after a tap

@@ -6,7 +6,7 @@ const AVATAR = (() => {
   const split = slots => slots.map(s => s.split('_')), heads = {};
   return {
     /* one colour per slot. brow: only the eyebrows, which keep the colour of hair when a headscarf is worn */
-    colours(look, brow, slots = YOU.slots) { return split(slots).map(([n, h]) => n === 'hair' ? brow && look.style === 'scarf' ? '#4a3226' : look.hair : n === 'skin' ? look.skin : /^cheek/.test(n) ? mix(look.skin, '#f0605a', .045 * (+n.slice(5) + 1)) : n === 'lip' ? mix(dim(look.skin, .42), '#7a2f2c', .5) : '#' + h); },
+    colours(look, brow, slots = YOU.slots) { return split(slots).map(([n, h]) => n === 'hair' ? brow && look.style === 'scarf' ? '#4a3226' : look.hair : n === 'skin' ? look.skin : /^cheek/.test(n) ? mix(look.skin, '#f0605a', .045 * (+n.slice(5) + 1)) : h === '7fb8e8' ? look.tee[0] : h === '76abd7' ? look.tee[1] : n === 'lip' ? mix(dim(look.skin, .42), '#7a2f2c', .5) : '#' + h); },
     kinds: () => split(YOU.slots).map(([n]) => /^cheek/.test(n) ? 'skin' : n),
     /* the same head, with the soft shade of that hairstyle on it. Without hair (under a hood) there is no shade */
     head: (style, hair = true) => heads[hair ? style : 'bald'] ||= {...YOU.parts.skin, a: hair ? YOU.shade[style] : btoa('\xff'.repeat(atob(YOU.shade[style]).length))},

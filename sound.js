@@ -31,7 +31,7 @@ function flightNoise(ctx, out) {                   // two mixes from one loop: p
 }
 let duck = null; const quietBus = () => { if (!duck) { duck = ac.createGain(); duck.connect(ac.destination); } return duck; };      // flight noise and music go through here, so they can step back while the big dong rings
 function playSound() {
-  if (!ac) return;
+  if (!ac || typeof S === 'undefined') return;      // a tap while app.js is still on its way
   noise ||= flightNoise(ac, quietBus()); const t = ac.currentTime, on = S.phase !== 'idle' && S.sound !== 'off' && !S.pausedAt && !cabin.away, v = (S.vol / 100) ** 2;
   noise.master.gain.setTargetAtTime(on ? v : 0, t, .6); noise.brown.gain.setTargetAtTime(S.sound === 'brown' ? .9 : 0, t, .3); const calm = bedtime(), slow = S.light === 'auto' && hushed !== calm && hushed !== null; hushed = calm; noise.plane.gain.setTargetAtTime(S.sound === 'plane' ? calm ? .5 : .8 : 0, t, slow ? 20 : .3); shopMusic();
 }

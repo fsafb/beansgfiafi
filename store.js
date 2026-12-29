@@ -90,7 +90,7 @@ function openStore(root, leaveShop) {
   const bright = (names, part, list) => list.map((h, i) => { const c = C(h); return /^open/.test(part) && names[i] === 'white' ? c.multiplyScalar(1.8) : /^halo/.test(names[i]) ? c.multiplyScalar(1.7) : c; }), ownColours = slots => slots.map(s => '#' + s.split('_')[1]), first = slots => slots.map(s => s.split('_')[0]);      // the light in the eyes stays bright under a hat
   let dolled = lookOf(S.who);                      // whose skin and hair
   const shape = (who, part, d, bare) => { const M = SHOP[who] || YOU.items[who], skin = dolled.skin, s = first(M.slots); return build(d || M.parts[part], bright(s, part, ownColours(M.slots).map((c, i) => s[i] === 'skin' ? skin : c)), who + part + (s.includes('skin') ? skin : '') + (bare ? 'bare' : ''), bare && s.map(n => n !== 'skin' && n !== 'sock'), bare && /legs|shoes/.test(part)); };      // bare: clothes with nobody in them
-  const mine = (part, d = SHOP.you.parts[part] || YOU.parts[part], key = '') => { const l = dolled; return build(d, bright(first(YOU.slots), part, AVATAR.colours(l, /^brows/.test(part))), 'you' + part + key + l.skin + l.hair + l.style); };
+  const mine = (part, d = SHOP.you.parts[part] || YOU.parts[part], key = '') => { const l = dolled; return build(d, bright(first(YOU.slots), part, AVATAR.colours(l, /^brows/.test(part))), 'you' + part + key + l.skin + l.hair + l.style + l.girl); };
   const mesh = (g, m = mat, to = scene) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = m === mat; to.add(o); return o; };
 
   /* room and light */

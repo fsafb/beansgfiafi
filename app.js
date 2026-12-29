@@ -3,7 +3,7 @@ const KEY = 'beanliner-v1';
 /* ================= timer rules (no page access in here, so they can be tested alone) ================= */
 //<logic>
 const S = {beans: 0, flights: 0, focusMin: 25, breakMin: 5, rounds: 1, round: 0, phase: 'idle', startAt: 0, endAt: 0, pausedAt: 0, began: 0, over: false, ext: 0, last: false, sat: 0, lastAt: 0,
-           light: 'auto', sound: 'plane', vol: 50, view: 'cabin', seat: 'window', little: true, silent: true, desk: false, lamp: true, night: '', asked: '', blue: false, shader: true, hand: false, perf: 'high', quality: 'auto', fps: 'auto', blur: true, beams: true, blind: 'open', screen: 'on', music: true, own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, bag: [], name: '', who: 'b100', once: 0, pid: '', flew: 0, known: 0, knownF: 0, changed: 0, addMin: 15, subject: '', log: {}, trips: [], parked: [], msg: 'Boarding complete. Set your times and take off.'};
+           light: 'auto', sound: 'plane', vol: 50, view: 'cabin', seat: 'window', little: true, silent: true, desk: false, lamp: true, night: '', asked: '', blue: false, shader: true, hand: false, perf: 'high', quality: 'auto', fps: 'auto', blur: true, beams: true, blind: 'open', blind2: '', screen: 'on', music: true, own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, bag: [], name: '', who: 'b100', once: 0, pid: '', flew: 0, known: 0, knownF: 0, changed: 0, addMin: 15, subject: '', log: {}, trips: [], parked: [], msg: 'Boarding complete. Set your times and take off.'};
 const MIN = 60000, EXTRA_BREAKS = 2, OVER_MAX = 180;
 const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const clockNow = (s, now) => s.pausedAt || now;                             // a paused flight stands still
@@ -168,8 +168,8 @@ const layer = (wear, id) => { const at = ITEMS[id][3], o = {...wear, [at]: id}; 
 function putOn(s, id) { if (!s.own.includes(id)) return false; const at = ITEMS[id][3]; if (s.wear[at] === id) delete s.wear[at]; else s.wear = layer(s.wear, id); return true; }      // once more takes it off
 const goodWear = w => { const o = {}; if (w && typeof w === 'object') for (const [at, id] of Object.entries(w)) if (typeof id === 'string' && has(ITEMS, id) && ITEMS[id][3] === at) o[at] = id; return o; }, wearText = w => Object.entries(w || {}).sort().join();
 /* your look is free: boy or girl, then one number each for skin, hairstyle and colour */
-const SKINS = ['#ffe3cf', '#f7cfae', '#efbb91', '#dba477', '#c28657', '#a16a42', '#7d4e30', '#5b3825'], HAIRS = ['#6d4631', '#33262a', '#97603a', '#c4623e', '#e0b060', '#f1dfb4', '#b9bfcb', '#e58aa8', '#6f8fdc', '#7bb592'], CLOTHS = ['#7d8fe0', '#39425c', '#c9596b', '#e58aa8', '#e8b04c', '#f1e4cf', '#5bb8a6', '#8a5d44', '#a58bd0', '#7bb592'], STYLES = ['short', 'shoulder', 'curly', 'long', 'bun', 'pigtails', 'spiky', 'puffs', 'scarf'], STANDARD = 'b100';
-const goodWho = w => typeof w === 'string' && /^[bg][0-7][0-8][0-9]$/.test(w), lookOf = w => { const q = goodWho(w) ? w : STANDARD, style = STYLES[q[2]]; return {girl: q[0] === 'g', skin: SKINS[q[1]], style, hair: (style === 'scarf' ? CLOTHS : HAIRS)[q[3]]}; };
+const SKINS = ['#ffe3cf', '#f7cfae', '#efbb91', '#dba477', '#c28657', '#a16a42', '#7d4e30', '#5b3825'], HAIRS = ['#6d4631', '#33262a', '#97603a', '#c4623e', '#e0b060', '#f1dfb4', '#b9bfcb', '#e58aa8', '#6f8fdc', '#7bb592'], CLOTHS = ['#7d8fe0', '#39425c', '#c9596b', '#e58aa8', '#e8b04c', '#f1e4cf', '#5bb8a6', '#8a5d44', '#a58bd0', '#7bb592'], STYLES = ['short', 'shoulder', 'curly', 'long', 'bun', 'pigtails', 'spiky', 'puffs', 'scarf'], STANDARD = 'b100', OWN_HAIR = {b: 0, g: 1}, TEE = {b: ['#aedcf8', '#97cbec'], g: ['#fbc3d8', '#f0abc6']};      // what a new boy and a new girl have: short or shoulder length hair, a light blue or a light pink shirt (shirt, seams)
+const goodWho = w => typeof w === 'string' && /^[bg][0-7][0-8][0-9]$/.test(w), lookOf = w => { const q = goodWho(w) ? w : STANDARD, style = STYLES[q[2]]; return {girl: q[0] === 'g', tee: TEE[q[0]], skin: SKINS[q[1]], style, hair: (style === 'scarf' ? CLOTHS : HAIRS)[q[3]]}; };
 /* friends. Everything they send is checked before it is used */
 const DAY = 24 * 60 * MIN, fresh = (at, now) => Number.isFinite(at) && at > now - DAY && at < now + MIN ? at : 0,      // an offered rose waits for a day
   rose = (at, now) => !Number.isFinite(at) || at > now + MIN || now - at >= 3 * DAY ? '' : now - at < 2 * DAY ? 'fresh' : 'dry';      // it stays fresh for 2 days and withered for one more. shortcut: counted from the moment it's given, not taken
@@ -191,6 +191,10 @@ function lampDue(s, now, mode, dark) {
 function giveLamp(s, now, on) { s.asked = s.night = nightOf(now); s.desk = on !== false; s.lamp = !!on; }      // on: true = yes, false = no, null = no answer, then it stands there switched off
 function lampSwitch(s, now, on) { s.desk = s.lamp = on; if (on) s.night = nightOf(now); }      // the switch in the settings puts it there or takes it away, a tap on the lamp only turns the light on or off
 function lampBack(s, now) { if (!s.desk || s.night === nightOf(now)) return false; s.desk = false; return true; }      // in the morning she collects them
+/* now and then a sweet note while you study: not in the first 8 minutes, and not when you land soon */
+const SWEET = ['you\'re doing so good rn <3', 'proud of you for showing up today', 'future you is gonna thank you for this', 'look at you go <3', 'you\'re smarter than you think fr', 'one page at a time. you got this', 'hey drink some water <3', 'the whole plane is rooting for you', 'you make this look easy ngl',
+  'still locked in? love that for you', 'your brain is getting stronger rn', 'small steps still count', 'you\'re gonna ace this i can feel it', 'the pilot says you\'re his favorite passenger', 'remember why you started <3', 'sit up straight and keep going <3', 'this is the hard part and you\'re doing it', 'nobody locks in like you'];
+const sweetOk = (s, now) => s.phase === 'focus' && !s.pausedAt && gone(s, now) >= 8 * MIN && (s.over || left(s, now) >= 3 * MIN);
 //</logic>
 let sunNow = {}; const lightMode = () => { if (S.light !== 'auto') return S.light; const k = Math.floor(Date.now() / 20000); if (sunNow.k !== k) { const {alt, am} = SUN.at(new Date()); sunNow = {k, mode: bySun(alt, am)}; } return sunNow.mode; };      // Auto is the real sun where you are
 const bedtime = () => { const h = new Date().getHours(); return S.light === 'midnight' || S.light === 'auto' && (h >= 23 || h < 5); };      // dark at 5 pm in winter doesn't mean that everybody sleeps
@@ -199,13 +203,16 @@ const bedtime = () => { const h = new Date().getHours(); return S.light === 'mid
 const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600); return (h ? h + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60)) + ':' + String(s % 60).padStart(2, '0'); };
 const clamp = (v, lo, hi, d) => Math.min(hi, Math.max(lo, Math.round(+v) || d));
 const save = () => { S.changed = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+/* a message shows up, stays long enough to be read and goes away again. Every time one is set it comes back, also when it's the same text as before */
+let msgText = S.msg, msgNew = true, msgTimer = 0; Object.defineProperty(S, 'msg', {enumerable: true, get: () => msgText, set(v) { msgText = v; msgNew = true; }});
+const showMsg = () => { const m = $('msg'); msgNew = false; m.classList.remove('gone'); clearTimeout(msgTimer); msgTimer = setTimeout(() => m.classList.add('gone'), Math.max(6000, m.textContent.length * 110)); }; addEventListener('boarded', showMsg);
 const put = (id, v) => { const e = $(id); if (e.textContent !== String(v)) e.textContent = v; };
 const el = (tag, text) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; };
 const spell = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m + ' min';
 const shownTime = now => S.phase === 'idle' ? fmt(S.focusMin * MIN) : S.over ? '+' + fmt(Math.floor(gone(S, now) / 1000) * 1000) : fmt(left(S, now));
 function render() {
   const idle = S.phase === 'idle', focus = S.phase === 'focus', brk = S.phase === 'break', t = shownTime(Date.now());
-  put('time', t); put('msg', S.msg); put('beans', S.beans); put('flights', S.flights + (S.flights === 1 ? ' flight' : ' flights'));
+  put('time', t); put('msg', S.msg); if (msgNew) showMsg(); put('beans', S.beans); put('flights', S.flights + (S.flights === 1 ? ' flight' : ' flights'));
   put('phase', idle ? 'Boarding' : (S.pausedAt ? 'Paused' : focus ? S.over ? 'Extra time' : 'In flight' : 'Break') + (S.rounds > 1 ? ` · ${S.round} of ${S.rounds}` : ''));
   put('go', idle ? 'Take off' : brk ? 'Skip break' : 'Start break'); $('go').hidden = focus && !S.over; $('hold').hidden = idle; put('hold', S.pausedAt ? 'Resume' : 'Pause');
   $('time').style.fontSize = Math.min(54, Math.floor((brk || S.over ? 110 : 190) / t.length / .53)) + 'px';       // long times next to two buttons get smaller
@@ -230,8 +237,13 @@ function showParked() {
   $('parkedList').replaceChildren(...S.parked.map((t, i) => { const li = el('li'), l = el('label'), c = el('input'); c.type = 'checkbox'; c.addEventListener('change', () => { S.parked.splice(i, 1); save(); showParked(); render(); }); l.append(c, el('span', t)); li.append(l); return li; }));
 }
 function did(chimes = 0) { save(); render(); showLog(); playSound(); planDong(); if (chimes) ding(chimes); }
+let sweetAt = 0, sweetBag = []; const sweetWait = () => (20 + Math.random() * 20) * MIN;
+function sweet(now) {                              // every 20 to 40 minutes, and only when no other message is up. No line twice before all had their turn
+  if (S.phase !== 'focus' || S.pausedAt || document.hidden) return; if (!sweetAt) sweetAt = now + sweetWait(); if (now < sweetAt || !sweetOk(S, now) || !$('msg').classList.contains('gone')) return;
+  if (!sweetBag.length) sweetBag = [...SWEET]; S.msg = sweetBag.splice(Math.floor(Math.random() * sweetBag.length), 1)[0]; sweetAt = now + sweetWait();
+}
 let ticked = 0;
-function tick() { const now = Date.now(); if (lampBack(S, now)) { save(); showSettings(); } if (now < ticked - 5000) { clockBack(S, ticked - now); save(); } ticked = now; const key = S.phase + S.endAt, up = S.phase === 'break', n = advance(S, Date.now()); if (n) { if (n === 3) dongNow(key, up); did(n === 3 ? 0 : n); if (S.phase === 'focus') cabin.takeOff(); captain(S.phase === 'idle' ? 0 : S.last ? 1.4 : 5, n === 3 ? DONG : 1.7); } else { render(); planDong(); } }
+function tick() { const now = Date.now(); if (lampBack(S, now)) { save(); showSettings(); } if (now < ticked - 5000) { clockBack(S, ticked - now); save(); } ticked = now; const key = S.phase + S.endAt, up = S.phase === 'break', n = advance(S, Date.now()); if (n) { if (n === 3) dongNow(key, up); did(n === 3 ? 0 : n); if (S.phase === 'focus') cabin.takeOff(); captain(S.phase === 'idle' ? 0 : S.last ? 1.4 : 5, n === 3 ? DONG : 1.7); } else { sweet(now); render(); planDong(); } }
 function ring() {                                  // the call button only works on the break
   if (S.phase !== 'break' || S.last) { S.msg = S.last ? 'too late, call her next break' : 'shes buckled in too, call her on your break'; sfx('nope', 1); return render(); }
   if (cabin.call || !cabin.ring) return;
@@ -265,7 +277,7 @@ $('call').addEventListener('click', ring);
 /* settings: [label, {value: text}, what to do after a change] */
 const PICK = {
   seat: ['My seat', {window: 'Window', middle: 'Middle', aisle: 'Aisle'}, () => S.view === 'me' ? cabin.setView() : cabin.friends?.()],
-  blind: ['Window blind', {open: 'Open', shut: 'Closed'}, () => cabin.blind?.()],
+  blind: ['Window blind', {open: 'Open', shut: 'Closed'}, () => { S.blind2 = S.blind; save(); cabin.blind?.(); }],      // the switch moves both of your windows, a tap on a window only that one (blind2 = the one ahead)
   screen: ['Your screen', {on: 'On', off: 'Off'}],
   light: ['Light', {auto: 'Auto', morning: 'Morning', day: 'Day', night: 'Evening', midnight: 'Midnight'}],
   sound: ['Flight sound', {plane: 'Plane', brown: 'Brown noise', off: 'Off'}, () => playSound()],
@@ -274,7 +286,7 @@ const PICK = {
   fps: ['Frames per second', {auto: 'Auto', 30: '30', 60: '60'}, () => cabin.tune?.()]};
 const FIRST = Object.fromEntries(Object.keys(PICK).map(k => [k, S[k]])), LEVEL = {phone: 'Made for phones and tablets. Smooth when you look around and easy on the battery.', high: 'The best picture, as sharp as your computer can keep smooth.', mid: 'Looks almost the same, just a bit softer. Runs at 30 on breaks too.', low: 'For weak laptops or a low battery. Softer picture, without window reflections and blurry background.'};
 function showSettings() {
-  for (const k in PICK) document.querySelectorAll(`[name=set-${k}]`).forEach(i => { i.checked = i.value === String(S[k]); }); for (const id of ['little', 'music', 'silent', 'lamp', 'blue', 'shader', 'beams', 'blur']) $(id).checked = S[id]; $('lamp').checked = S.desk; $('beams').disabled = !S.shader; $('blur').disabled = !S.shader || S.perf === 'low'; put('perfText', LEVEL[S.perf] || LEVEL.high);
+  for (const k in PICK) document.querySelectorAll(`[name=set-${k}]`).forEach(i => { i.checked = i.value === String(S[k]) && (k !== 'blind' || S.blind2 === S.blind); }); for (const id of ['little', 'music', 'silent', 'lamp', 'blue', 'shader', 'beams', 'blur']) $(id).checked = S[id]; $('lamp').checked = S.desk; $('beams').disabled = !S.shader; $('blur').disabled = !S.shader || S.perf === 'low'; put('perfText', LEVEL[S.perf] || LEVEL.high);
 }
 document.querySelectorAll('[data-pick]').forEach(f => { const k = f.dataset.pick, [name, opts, then] = PICK[k], row = el('div'); f.append(...name ? [el('legend', name)] : [], row); for (const [v, text] of Object.entries(opts).sort((a, b) => (b[0] === 'auto') - (a[0] === 'auto'))) { const l = el('label', text), i = el('input'); i.type = 'radio'; i.name = 'set-' + k; i.value = v; i.addEventListener('change', () => { S[k] = v; save(); then?.(); }); l.append(i); row.append(l); } });
 for (const id of ['little', 'music', 'silent', 'lamp', 'blue', 'shader', 'beams', 'blur']) $(id).addEventListener('change', e => { if (id === 'lamp') lampSwitch(S, Date.now(), e.target.checked); else S[id] = e.target.checked; save(); showSettings(); if (id === 'shader') cabin.tune?.(); if (id === 'music') playSound(); if (id === 'silent') intro.session(S.silent); });
@@ -304,11 +316,15 @@ $('sum').addEventListener('click', () => { openList(null); deckOpen(deck.classLi
 $('cabin').addEventListener('pointerdown', () => { openList(null); if (slim()) { document.activeElement?.blur(); deckOpen(false); } }); addEventListener('keydown', e => { if (e.key === 'Escape') { openList(null); deckOpen(false); } });
 const layout = () => { stage.classList.toggle('phone', hand.matches); openList(null); deckOpen(false); }; hand.addEventListener('change', layout); layout();
 new ResizeObserver(() => stage.style.setProperty('--deck', deck.offsetHeight + 'px')).observe(deck);
-{ let timer = 0; const show = () => { $('msg').classList.remove('gone'); clearTimeout(timer); timer = setTimeout(() => $('msg').classList.add('gone'), 6000); }; new MutationObserver(show).observe($('msg'), {childList: true, characterData: true, subtree: true}); addEventListener('boarded', show); show(); }      // messages stay for 6 seconds
 
 addEventListener('hashchange', () => { if (location.hash === '#owner') location.reload(); });
+/* every file has the number of its content at the end (stamp.py), so a browser never mixes old and new ones. And here the page looks if it's old itself: before the first tap and when you come back to the tab. Never in a flight, and only once per version.
+   It must never save anything: everything that counts is saved already, and too early it would write an empty save over the real one */
+{ const marks = d => [...d.querySelectorAll('script[src*="?v="],link[href*="?v="]')].map(e => (e.getAttribute('src') || e.getAttribute('href'))).join(), calm = () => !document.hidden && S.phase === 'idle' && !cabin.away && !document.querySelector('dialog[open]') && !document.activeElement?.matches?.('input');
+  const renewPage = async () => { try { if (!marks(document)) return; const r = await fetch(location.pathname, {cache: 'reload'}); if (!r.ok) return; const now = marks(new DOMParser().parseFromString(await r.text(), 'text/html')), s = $('start'); if (!now || now === marks(document) || sessionStorage.getItem('tried') === now || !calm() || s && !s.matches('.wait,.stuck')) return; sessionStorage.setItem('tried', now); location.reload(); } catch (e) {} };
+  if (document.readyState === 'complete') renewPage(); else addEventListener('load', renewPage); let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else if (Date.now() - away > 60000) renewPage(); }); addEventListener('pageshow', e => { if (e.persisted) renewPage(); }); }
 
-function onlyKnown() { if (PHONE && !S.hand) { S.hand = true; S.perf = 'phone'; } for (const k in PICK) if (!has(PICK[k][1], S[k])) S[k] = FIRST[k]; if (!views.some(b => b.dataset.view === S.view)) S.view = 'cabin'; S.vol = clamp(S.vol, 0, 100, 0); }      // settings that don't exist fall back to the standard
+function onlyKnown() { if (PHONE && !S.hand) { S.hand = true; S.perf = 'phone'; } for (const k in PICK) if (!has(PICK[k][1], S[k])) S[k] = FIRST[k]; if (!has(PICK.blind[1], S.blind2)) S.blind2 = S.blind; if (!views.some(b => b.dataset.view === S.view)) S.view = 'cabin'; S.vol = clamp(S.vol, 0, 100, 0); }      // settings that don't exist fall back to the standard
 function setUp() {                                 // after something was loaded: make the page show it
   onlyKnown();
   for (const [k, hi, d] of [['focusMin', 180, 25], ['breakMin', 60, 5], ['rounds', 8, 1], ['addMin', 180, 15]]) S[k] = clamp(S[k], 1, hi, d); S.trips = S.trips.filter(t => t && Number.isFinite(t.at) && Number.isFinite(t.m)); S.parked = S.parked.filter(t => typeof t === 'string'); S.subject = String(S.subject).slice(0, 40); S.own = (Array.isArray(S.own) ? S.own : []).filter(i => typeof i === 'string' && has(ITEMS, i)); S.wear = Object.fromEntries(Object.entries(goodWear(S.wear)).filter(([, i]) => S.own.includes(i))); if (!goodWho(S.who)) S.who = STANDARD; S.wish = (Array.isArray(S.wish) ? S.wish : []).filter(i => typeof i === 'string' && has(ITEMS, i));

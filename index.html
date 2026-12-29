@@ -11,8 +11,8 @@
 <meta property="og:title" content="Bean Air">
 <meta property="og:description" content="A study timer in a cute little plane.">
 <link rel="icon" href="icon.png">
-<script src="first.js"></script>
-<link rel="stylesheet" href="start.css">
+<script src="first.js?v=b4b6a3e4"></script>
+<link rel="stylesheet" href="start.css?v=f1f23fd5">
 <link rel="preload" href="fonts/baloo-2-800.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:"Baloo 2";font-weight:600;font-display:swap;src:url(fonts/baloo-2-600.woff2) format("woff2")}
@@ -34,10 +34,10 @@ button{cursor:pointer}
 </style>
 </head>
 <body>
-<script src="sky.js"></script>
-<script src="start.js"></script>
+<script src="sky.js?v=f16ee4d0"></script>
+<script src="start.js?v=eba8fb83"></script>
 
-<link rel="stylesheet" href="store.css">
+<link rel="stylesheet" href="store.css?v=2f370c8d">
 <style>
 #stage{position:relative;width:100%;height:100%;min-height:300px;overflow:hidden}
 #cabin{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;transition:opacity .2s}
@@ -46,7 +46,8 @@ button{cursor:pointer}
 .glass{background:var(--panel);border-radius:16px}
 #top{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start;pointer-events:none}
 #top>*{pointer-events:auto}
-#msg{margin:0;padding:9px 15px;max-width:min(52%,440px)}
+#msg{margin:0;padding:9px 15px;max-width:min(52%,440px);transition:opacity .4s}
+#msg.gone{opacity:0;pointer-events:none}
 #tools{display:flex;gap:4px;padding:4px}
 #tools button,#views button{background:none;border:0;border-radius:12px;padding:6px 12px;color:var(--muted);font-weight:800;white-space:nowrap}
 #tools button:hover,#views button:hover{color:var(--ink)}
@@ -306,21 +307,21 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
   </section>
 </div>
 
-<script src="three.min.js"></script>
-<script src="guys.js"></script>
-<script src="plane.js"></script>
-<script src="shader.js"></script>
-<script src="you.js"></script>
-<script src="avatar.js"></script>
-<script src="crowd.js"></script>
-<script src="cabin.js"></script>
-<script src="moments.js"></script>
-<script src="voices.js"></script>
-<script src="sound.js"></script>
+<script src="three.min.js?v=8a5f7249"></script>
+<script src="guys.js?v=15311b60"></script>
+<script src="plane.js?v=efe64e77"></script>
+<script src="shader.js?v=ecf01fe2"></script>
+<script src="you.js?v=159fbf83"></script>
+<script src="avatar.js?v=48cb68cb"></script>
+<script src="crowd.js?v=dc0bbfa7"></script>
+<script src="cabin.js?v=389a9f95"></script>
+<script src="moments.js?v=96516755"></script>
+<script src="voices.js?v=f85f74cb"></script>
+<script src="sound.js?v=9af42d84"></script>
 <script src="config.js"></script>
-<script src="net.js"></script>
-<script src="app.js"></script>
-<script src="store.js"></script>
-<script src="friends.js"></script>
+<script src="net.js?v=5fd5779d"></script>
+<script src="app.js?v=8ed53a48"></script>
+<script src="store.js?v=2f4867ba"></script>
+<script src="friends.js?v=d8768c5a"></script>
 </body>
 </html>

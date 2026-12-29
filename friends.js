@@ -4,7 +4,7 @@ const mateStatus = m => m.stage === 'focus' ? m.over ? 'studying, extra time' : 
 const onBoard = () => Net.state === 'on', button = (text, act) => { const b = el('button', text); b.type = 'button'; b.className = 'plain'; b.addEventListener('click', act); return b; };
 
 /* what the server keeps of S. The running flight and graphics settings stay in this browser */
-const KEPT = ['focusMin', 'breakMin', 'rounds', 'addMin', 'light', 'sound', 'vol', 'seat', 'little', 'music', 'blind', 'wish', 'ropes', 'bag', 'subject', 'log', 'trips', 'parked'];
+const KEPT = ['focusMin', 'breakMin', 'rounds', 'addMin', 'light', 'sound', 'vol', 'seat', 'little', 'music', 'blind', 'blind2', 'wish', 'ropes', 'bag', 'subject', 'log', 'trips', 'parked'];
 function tellRoom() {                              // called after everything that changes. Sends only what is new
   if (!onBoard() || !Net.bank) return;
   if (Net.online) { const more = S.beans - Net.bank.beans, off = S.phase === 'focus' && S.began !== S.flew; if (more > 0 || off) { if (off) S.flew = S.began; Net.book(Math.max(0, more), S.flights > Net.bank.flights, Math.max(0, S.mins - (Net.bank.mins || 0))); } }
@@ -34,7 +34,9 @@ function mateRow() {                               // the shortcut on the timer 
 }
 /* your look: free, any time. Pictures come from the same models as the cabin */
 const STYLE_NAMES = {short: 'Short', shoulder: 'Shoulder length', curly: 'Curls', long: 'Long', bun: 'Bun', pigtails: 'Pigtails', spiky: 'Spiky', puffs: 'Two buns', scarf: 'Headscarf'};
-function setLook(at, v) { S.who = S.who.slice(0, at) + v + S.who.slice(at + 1); save(); showLook(); cabin.friends?.(mates); tellRoom(); }
+function setLook(at, v) {
+  if (!at && v !== S.who[0] && +S.who[2] === OWN_HAIR[S.who[0]]) S.who = S.who.slice(0, 2) + OWN_HAIR[v] + S.who[3];      // boy or girl: the hair changes too, but only if you didn't pick your own
+  S.who = S.who.slice(0, at) + v + S.who.slice(at + 1); save(); showLook(); cabin.friends?.(mates); tellRoom(); }
 function wearIt(id) { if (!putOn(S, id)) return; save(); showLook(); cabin.friends?.(mates); tellRoom(); }
 let drawn = '';                                    // what the pictures show right now
 function showLook() {

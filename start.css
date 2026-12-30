@@ -17,7 +17,7 @@
 #start .t2{height:33cqh;top:auto;bottom:31cqh;animation-duration:64s}
 #start .t0{height:26cqh;top:16cqh;animation-duration:150s}
 #start .t1{height:13cqh;top:auto;bottom:37.8cqh;animation-duration:130s}
-#start .t3{height:20cqh;top:auto;bottom:20cqh;animation-duration:44s}
+#start .t3{height:20cqh;top:auto;bottom:26cqh;animation-duration:44s} /* the boats sail a bit further out than the bean swims, so they pass behind him and not through him */
 #start .glint{position:absolute;top:62.6%;width:min(34cqmin,44cqw);transform:translateX(-50%)}
 #start .w2{height:26cqh;top:auto;bottom:-2cqh;animation-duration:34s}
 #start h1{top:8cqh;color:#fff}

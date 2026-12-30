@@ -67,7 +67,7 @@
 #start .hint{position:absolute;z-index:8;left:0;right:0;margin:0;text-align:center;font:800 clamp(22px,3.6cqmin,32px)/1.1 "Baloo 2",sans-serif;color:#fff7ea;transition:opacity .6s;text-shadow:0 2px 0 #0d5a6688;animation:breathe 2.2s ease-in-out infinite}
 @keyframes breathe{50%{transform:translateY(-4px)}}
 #start:not(.wait) .hint{opacity:0}#start:not(.bar) .load{opacity:0}
-#start.wait .slide{animation-play-state:paused}#start .along{position:absolute;inset:0;z-index:6;will-change:transform}#start .hint{bottom:calc(var(--low) + 2px)}#start.stuck .hint{display:none}
+#start.swim .hint,#start.swim .plank,#start.swim .diver{display:none}#start.wait .slide{animation-play-state:paused}#start .along{position:absolute;inset:0;z-index:6;will-change:transform}#start .hint{bottom:calc(var(--low) + 2px)}#start.stuck .hint{display:none}
 /* the sky: colours come from where the sun really is */
 #start .scene{background:linear-gradient(var(--s1),var(--s2) 34%,var(--s3) 62%)}#start .water{background:linear-gradient(var(--a1),var(--a2) 34%,var(--a3))}#start{background:var(--s2)}
 #start .sun{left:calc(var(--sx)*100%);top:calc(var(--sy)*1%);background:var(--sun);transform:translate(-50%,-58%) scale(var(--ss))}#start .glint{left:calc(var(--sx)*100%);opacity:1}#start .glint svg{filter:opacity(var(--gl))}

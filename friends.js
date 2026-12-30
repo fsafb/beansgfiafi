@@ -35,7 +35,7 @@ function mateRow() {                               // the shortcut on the timer 
 /* your look: free, any time. Pictures come from the same models as the cabin */
 const STYLE_NAMES = {short: 'Short', shoulder: 'Shoulder length', curly: 'Curls', long: 'Long', bun: 'Bun', pigtails: 'Pigtails', spiky: 'Spiky', puffs: 'Two buns', scarf: 'Headscarf'};
 function setLook(at, v) {
-  if (!at && v !== S.who[0] && +S.who[2] === OWN_HAIR[S.who[0]]) S.who = S.who.slice(0, 2) + OWN_HAIR[v] + S.who[3];      // boy or girl: the hair changes too, but only if you didn't pick your own
+  if (!at && v !== S.who[0]) S.who = S.who.slice(0, 2) + OWN_HAIR[v] + S.who[3];      // boys and girls have their own hairstyles, so the hair changes with it
   S.who = S.who.slice(0, at) + v + S.who.slice(at + 1); save(); showLook(); cabin.friends?.(mates); tellRoom(); }
 function wearIt(id) { if (!putOn(S, id)) return; save(); showLook(); cabin.friends?.(mates); tellRoom(); }
 let drawn = '';                                    // what the pictures show right now
@@ -44,7 +44,7 @@ function showLook() {
   need([...Object.values(S.wear), ...STYLES.map(s => 'hair_' + s)], () => { drawn = ''; showLook(); });
   const pick = (box, at, list, name, face) => { const b = $(box); if (first) b.replaceChildren(...list.map((v, i) => { const l = el('label'), r = el('input'); r.type = 'radio'; r.name = box; r.value = at ? i : v; r.addEventListener('change', () => setLook(at, r.value)); r.setAttribute('aria-label', name(i)); l.append(r, el('span')); return l; })); [...b.children].forEach((l, i) => { l.firstChild.checked = l.firstChild.value === S.who[at]; face(l, i); }); }, tint = list => (l, i) => { l.lastChild.style.background = list[i]; }, scarf = STYLES[S.who[2]] === 'scarf';
   pick('lookSex', 0, ['b', 'g'], i => ['Boy', 'Girl'][i], (l, i) => { l.lastChild.textContent = ['Boy', 'Girl'][i]; }); pick('lookSkin', 1, SKINS, i => 'Skin ' + (i + 1), tint(SKINS)); put('lookHairName', scarf ? 'Headscarf colour' : 'Hair colour'); pick('lookHair', 3, HAIRS, i => 'Colour ' + (i + 1), tint(scarf ? CLOTHS : HAIRS));
-  const pics = cabin.portraits([...STYLES.keys()].map(i => [S.who.slice(0, 2) + i + S.who[3], {}]), 112); pick('lookStyle', 2, STYLES, i => STYLE_NAMES[STYLES[i]], (l, i) => l.lastChild.replaceChildren(pics[i])); $('lookPic').replaceChildren(...cabin.portraits([[S.who, S.wear]], 264));
+  const pics = cabin.portraits([...STYLES.keys()].map(i => [S.who.slice(0, 2) + i + S.who[3], {}]), 112); pick('lookStyle', 2, STYLES, i => STYLE_NAMES[STYLES[i]], (l, i) => { l.lastChild.replaceChildren(pics[i]); l.style.display = HAIR_FOR[S.who[0]].includes(i) || i === +S.who[2] ? '' : 'none'; });      /* a style from before the split stays yours until you pick another */ $('lookPic').replaceChildren(...cabin.portraits([[S.who, S.wear]], 264));
   $('closetBox').hidden = !S.own.length; $('closet').replaceChildren(...S.own.map(id => { const b = button(ITEMS[id][0], () => wearIt(id)); b.setAttribute('aria-pressed', S.wear[ITEMS[id][3]] === id); return b; }));
 }
 

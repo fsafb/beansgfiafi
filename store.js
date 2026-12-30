@@ -230,7 +230,7 @@ function openStore(root, leaveShop) {
     if (cab) { const next = moved && at.v === 'cabinet' && STEPS.find(h => me.mins >= h * 60 && h > me.ropes && GOODS.some(q => q.hours === h)); roping = next || 0; hang(); if (next) { ropeAt = clock + .9; me.ropes = next; save(); } }
     const fit = at.v === 'fitting'; if (fit && !lockers) makeLockers(); if (lockers) lockers.visible = fit; keeper.g.visible = !fit; if (moved) { ui.classList.toggle('fit', fit); booth.classList.remove('up'); if (you.g.visible) { if (before) spin = .3 + Math.round((yaw - .3) / PI / 2) * PI * 2; else { spin = yaw = .3; popAt = clock; } } }      // turns to you the short way
     if (cab && !cabWas) popAt = clock;
-    if (fit && moved) { const here = at; setTimeout(() => { if (at === here) booth.classList.add('up'); }, still ? 0 : 420); }
+    if (fit && moved) { const here = at, t = performance.now(), up = () => setTimeout(() => { if (at === here && !closed) booth.classList.add('up'); }, Math.max(0, (still ? 0 : 420) - (performance.now() - t))); if (need([...here.ids, ...basket], up)) up(); setTimeout(up, 6000); }      // the curtain stays shut until the things are here, so nothing pops onto you later. After 6 seconds it opens anyway
   }
   let dressed = '', whirl = 0, popAt = -9;
   function show(moved) {

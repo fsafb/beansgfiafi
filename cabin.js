@@ -674,7 +674,7 @@ function buildCabin() {
   const mixed = {}, nextLine = k => { if (!mixed[k]?.length) mixed[k] = TALK[k].slice().sort(() => Math.random() - .5); return mixed[k].pop(); };      // nobody says the same thing twice before every line had its turn
   let talker = null, talkEnd = 0; const myBlinds = blinds.filter(b => (b.i === MYROW || b.i === MYROW - 1) && !b.r), blindKey = b => b.i === MYROW ? 'blind' : 'blind2'; cabin.blind = () => myBlinds.forEach(b => slide(b, S[blindKey(b)] === 'shut' ? 0 : .42));      // the window next to you and the one you see when you look ahead. Each is remembered by itself
   cabin.blinds = () => myBlinds.map(b => { const p = V(SH + 2.05 * slant[0], .7 + 2.05 * slant[1], b.z).project(cam), r = canvas.getBoundingClientRect(); return {to: b.to, x: Math.round(r.left + (p.x + 1) / 2 * r.width), y: Math.round(r.top + (1 - p.y) / 2 * r.height), front: p.z < 1}; });      // for the tests: where they are on the screen
-  let tapSaid = null; function poke(e) {
+  let tapSaid = null, tapAt = -9, tapFree = 0; function poke(e) {
     const r = canvas.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
     if (view === 'me' && ray.ray.distanceToPoint(callLamp.position) < .06) return ring();
     if (view === 'me' && ray.intersectObject(myScreen).length) { S.screen = S.screen === 'off' ? 'on' : 'off'; save(); showSettings(); return; }      // a tap on your own screen turns it off and on
@@ -682,10 +682,10 @@ function buildCabin() {
     const pane = blinds.map(b => { const p = V((b.r ? -1 : 1) * (SH + 2.05 * slant[0]), .7 + 2.05 * slant[1], b.z), n = V(p.x > 0 ? -slant[0] : slant[0], -slant[1], 0), k = p.clone().sub(ray.ray.origin).dot(n) / ray.ray.direction.dot(n), q = ray.ray.at(k, V(0, 0, 0)).sub(p); return {b, k: k > 0 && Math.abs(q.z) < .16 && Math.abs(q.y) < .23 ? k : 99}; }).sort((x, y) => x.k - y.k)[0];
     const hit = guys.filter(g => g !== me && g.seat.visible).map(g => { const p = g.seat.position.clone().setY(1.05); return {g, off: ray.ray.distanceToPoint(p), d: p.distanceTo(eye)}; }).filter(h => h.off < .24).sort((a, b) => a.d - b.d)[0];
     if (pane.k < 99 && !(hit && hit.d < pane.k)) { const b = pane.b; if (myBlinds.includes(b)) { S[blindKey(b)] = b.to < .2 ? 'open' : 'shut'; save(); showSettings(); cabin.blind(); } else slide(b, b.to < .2 ? Math.max(.37, b.was) : 0); return; }
-    if (!hit) return; const g = hit.g;
+    if (!hit) return; const g = hit.g; const now = performance.now() / 1000; if (now < (g === talker ? tapFree : tapAt + .7)) return; tapAt = now; tapFree = now + 1.6;      // they finish their sentence first: tapping fast doesn't make anybody talk faster
     talker = g; talkEnd = clock + 3.4; if (S.phase !== 'focus' && !g.walk && !g.reach) g.hop = clock; const sleeps = ['nap', 'lean', 'shoulder'].includes(g.act); if (g.act === 'shoulder') g.next = clock + .8;      // a tap wakes them up
     if (g.peer) { $('bubble').textContent = g.peer.name + ': ' + mateStatus(g.peer); return; }
-    const line = $('bubble').textContent = nextLine(sleeps ? 'nap' : g.walk ? 'wait' : S.phase); try { tapSaid?.stop(); } catch (e) {} tapSaid = sleeps ? null : say(g.voice, line, .6, headOf(g).clone().lerp(eye, Math.max(0, 1 - 1.6 / near2(g))));      // you tapped them, so you hear them from far away too
+    const line = $('bubble').textContent = nextLine(sleeps ? 'nap' : g.walk ? 'wait' : S.phase); try { tapSaid?.stop(); } catch (e) {} tapSaid = sleeps ? null : say(g.voice, line, .6, headOf(g).clone().lerp(eye, Math.max(0, 1 - 1.6 / near2(g)))); if (tapSaid) tapFree = now + Math.max(1.6, tapSaid.buffer.duration + .5);      // you tapped them, so you hear them from far away too
   }
   const pin = (el, p, edge) => { const q = p.project(cam), w = canvas.clientWidth, h = canvas.clientHeight, back = q.z > 1; let x = (q.x * .5 + .5) * w, y = (.5 - q.y * .5) * h; if (back && !edge) return false; if (edge) { const hw = el.offsetWidth / 2 + 12, hh = el.offsetHeight; if (back) x = w - x; x = Math.max(hw, Math.min(w - hw, x)); y = Math.max(hh + 70, Math.min(h - 200, y)); } else { const hw = el.offsetWidth / 2 + 8; x = Math.max(hw, Math.min(w - hw, x)); y = Math.max(el.offsetHeight + 8, y); } el.style.left = x + 'px'; el.style.top = y + 'px'; return true; };
 

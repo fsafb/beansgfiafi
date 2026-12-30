@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 const KEY = 'beanliner-v1';
 /* ================= timer rules (no page access in here, so they can be tested alone) ================= */
 //<logic>
-const S = {beans: 0, flights: 0, focusMin: 25, breakMin: 5, rounds: 1, round: 0, phase: 'idle', startAt: 0, endAt: 0, pausedAt: 0, began: 0, over: false, ext: 0, last: false, sat: 0, lastAt: 0,
+const S = {beans: 0, stars: 0, flights: 0, focusMin: 25, breakMin: 5, rounds: 1, round: 0, phase: 'idle', startAt: 0, endAt: 0, pausedAt: 0, began: 0, over: false, ext: 0, last: false, sat: 0, lastAt: 0,
            light: 'auto', sound: 'plane', vol: 50, view: 'cabin', seat: 'window', little: true, silent: true, desk: false, lamp: true, night: '', asked: '', blue: false, shader: true, hand: false, perf: 'high', quality: 'auto', fps: 'auto', blur: true, beams: true, blind: 'open', blind2: '', screen: 'on', music: true, own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, bag: [], name: '', who: 'b100', once: 0, pid: '', flew: 0, known: 0, knownF: 0, changed: 0, addMin: 15, subject: '', log: {}, trips: [], parked: [], msg: 'Boarding complete. Set your times and take off.'};
 const MIN = 60000, EXTRA_BREAKS = 2, OVER_MAX = 180;
 const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -31,9 +31,12 @@ function keepGoing(s, now) {                                                // s
   if (s.phase !== 'break') return false;
   const from = !s.pausedAt && now - s.startAt <= MIN ? s.startAt : now; enter(s, 'focus', now); s.startAt = from; s.endAt = from + OVER_MAX * MIN; s.over = true; s.msg = 'ok you\'re locked in, keep going. your break waits'; return true;
 }
+/* a star: only luck brings one, when a flight of at least 25 minutes is flown to the end. 25 minutes: 1 in 4, 50 minutes: every second time, never more than 9 in 10.
+   Many short flights and a few long ones bring the same over a day, so nobody has to fly in a way that doesn't fit */
+let luck = () => Math.random(); const STAR_MIN = 25, starChance = m => m < STAR_MIN ? 0 : Math.min(.9, m / 100);
 function toBreak(s, now, kind, ms) {
-  const n = earn(s, ms, kind, now); if (kind === 'landed') s.flights++; enter(s, 'break', now);
-  s.msg = kind === 'landed' ? `landed, +${n} beans. you can unbuckle now` : `extra time done, +${n} beans. now take a break fr`;
+  const n = earn(s, ms, kind, now), star = kind === 'landed' && luck() < starChance(Math.floor(ms / MIN)); if (kind === 'landed') s.flights++; if (star) s.stars++; enter(s, 'break', now);
+  s.msg = kind === 'landed' ? `landed, +${n} beans${star ? ' and a star' : ''}. you can unbuckle now` : `extra time done, +${n} beans. now take a break fr`;
 }
 function landEarly(s, now) { const n = earn(s, gone(s, now), 'early', now); enter(s, 'idle', now); s.msg = `Landed early: +${n} beans, no landing bonus this time cuz you lazy <3`; }
 function nextFlight(s, now) {                                               // break over or skipped
@@ -45,7 +48,7 @@ function clockBack(s, d) { for (const k of ['startAt', 'endAt', 'pausedAt', 'beg
 /* takes over saved data. Only what has the right type, so a broken save can never break the page */
 function take(s, d, keys = Object.keys(s)) {
   if (!d || typeof d !== 'object') return; const ok = (a, b) => typeof a === typeof b && Array.isArray(a) === Array.isArray(b) && a !== null && (typeof a !== 'number' || Number.isFinite(a));
-  for (const k of keys) if (has(d, k) && ok(d[k], s[k])) s[k] = d[k]; if (!['idle', 'focus', 'break'].includes(s.phase)) s.phase = 'idle'; for (const k of ['beans', 'flights', 'mins']) s[k] = Math.max(0, s[k]);
+  for (const k of keys) if (has(d, k) && ok(d[k], s[k])) s[k] = d[k]; if (!['idle', 'focus', 'break'].includes(s.phase)) s.phase = 'idle'; for (const k of ['beans', 'stars', 'flights', 'mins']) s[k] = Math.max(0, s[k]);
   const log = {}; for (const [day, l] of Object.entries(s.log)) if (l && typeof l === 'object') { const o = Object.entries(l).filter(([, m]) => Number.isFinite(m) && m > 0); if (o.length) log[day] = Object.fromEntries(o); } s.log = log;
 }
 const late = (s, now) => now - s.endAt < 90000 ? s.endAt : now;             // in the background a browser may only look once a minute. The break still starts when the flight really ended
@@ -158,11 +161,12 @@ const SETS = {'Pilot': ['pilot', 'aviator', 'uniform', 'camera'], 'Cozy winter':
   'Neon night': ['laservisor', 'neonjacket', 'lightsneakers'],
   'Among the stars': ['planetring', 'starcheeks', 'galaxyhoodie', 'starcape'],
   'Captain of the skies': ['goldaviator', 'captaincoat', 'watch', 'angelwings']};
+const starsOf = id => ITEMS[id][1] >= 3600 ? 3 : ITEMS[id][1] >= 1200 ? 2 : ITEMS[id][1] >= 480 ? 1 : 0;      // the dearer things cost stars on top of the beans: 92 stars for everything
 const hoursOf = id => ITEMS[id][5] || 0, roped = (s, id) => s.mins < hoursOf(id) * 60, minutesTo = (s, id) => Math.max(0, ITEMS[id][1] - s.beans, hoursOf(id) * 60 - s.mins);      // how much more studying until it can be yours
 const SHOP_AFTER = 25, has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);                       // minutes of study before the shop opens
 const studied = (s, now) => Math.max(Object.values(s.log[dayKey(now)] || {}).reduce((a, b) => a + b, 0), s.trips.reduce((a, t) => a + (t.at > now - 12 * 60 * MIN ? t.m : 0), 0));      // today, or the last 12 hours if you study past midnight
 const shopOpen = (s, now) => s.phase === 'break' && left(s, now) > 0 && studied(s, now) >= SHOP_AFTER;
-const canBuy = (s, id) => has(ITEMS, id) && !s.own.includes(id) && s.beans >= ITEMS[id][1] && !roped(s, id);
+const canBuy = (s, id) => has(ITEMS, id) && !s.own.includes(id) && s.beans >= ITEMS[id][1] && s.stars >= starsOf(id) && !roped(s, id);
 const UNDER = ['head', 'ear', 'top', 'legs', 'feet', 'hands', 'neck', 'pin', 'camera', 'bag'];        // a whole costume takes these places too, only glasses and things on the face stay
 const layer = (wear, id) => { const at = ITEMS[id][3], o = {...wear, [at]: id}; if (at === 'suit') for (const k of UNDER) delete o[k]; else if (UNDER.includes(at)) delete o.suit; return o; };
 function putOn(s, id) { if (!s.own.includes(id)) return false; const at = ITEMS[id][3]; if (s.wear[at] === id) delete s.wear[at]; else s.wear = layer(s.wear, id); return true; }      // once more takes it off
@@ -212,7 +216,7 @@ const spell = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m + ' min
 const shownTime = now => S.phase === 'idle' ? fmt(S.focusMin * MIN) : S.over ? '+' + fmt(Math.floor(gone(S, now) / 1000) * 1000) : fmt(left(S, now));
 function render() {
   const idle = S.phase === 'idle', focus = S.phase === 'focus', brk = S.phase === 'break', t = shownTime(Date.now());
-  put('time', t); put('msg', S.msg); if (msgNew) showMsg(); put('beans', S.beans); put('flights', S.flights + (S.flights === 1 ? ' flight' : ' flights'));
+  put('time', t); put('msg', S.msg); if (msgNew) showMsg(); put('beans', S.beans); put('stars', S.stars ? `${S.stars} star${S.stars === 1 ? '' : 's'} · ` : ''); put('flights', S.flights + (S.flights === 1 ? ' flight' : ' flights'));
   put('phase', idle ? 'Boarding' : (S.pausedAt ? 'Paused' : focus ? S.over ? 'Extra time' : 'In flight' : 'Break') + (S.rounds > 1 ? ` · ${S.round} of ${S.rounds}` : ''));
   put('go', idle ? 'Take off' : brk ? 'Skip break' : 'Start break'); $('go').hidden = focus && !S.over; $('hold').hidden = idle; put('hold', S.pausedAt ? 'Resume' : 'Pause');
   $('time').style.fontSize = Math.min(54, Math.floor((brk || S.over ? 110 : 190) / t.length / .53)) + 'px';       // long times next to two buttons get smaller
@@ -308,7 +312,7 @@ function slim() { return stage.classList.contains('phone'); }
 function deckOpen(on) { deck.classList.toggle('shut', !on); $('sum').setAttribute('aria-expanded', on); slimText(); }
 function slimText() {                              // the small line under the time
   if (!slim()) return; const own = S.subject.trim();
-  put('sumText', !deck.classList.contains('shut') ? 'Show less' : S.phase === 'idle' ? `${S.rounds > 1 ? S.rounds + ' × ' : ''}${S.focusMin} min · ${S.breakMin} min break · ${S.beans} beans` : $('phase').textContent + (S.phase === 'focus' ? own && ' · ' + own : S.parked.length ? ` · ${S.parked.length} parked ${S.parked.length > 1 ? 'thoughts' : 'thought'}` : ''));
+  put('sumText', !deck.classList.contains('shut') ? 'Show less' : S.phase === 'idle' ? `${S.rounds > 1 ? S.rounds + ' × ' : ''}${S.focusMin} min · ${S.breakMin} min break · ${S.beans} beans${S.stars ? ` · ${S.stars} ★` : ''}` : $('phase').textContent + (S.phase === 'focus' ? own && ' · ' + own : S.parked.length ? ` · ${S.parked.length} parked ${S.parked.length > 1 ? 'thoughts' : 'thought'}` : ''));
 }
 const LISTS = [['openView', 'views'], ['openMenu', 'tools']], openList = id => LISTS.forEach(([b, l]) => { const on = b === id && !$(l).classList.contains('open'); $(l).classList.toggle('open', on); $(b).setAttribute('aria-expanded', on); });
 for (const [b, l] of LISTS) { $(b).addEventListener('click', () => openList(b)); $(l).addEventListener('click', () => openList(null)); }

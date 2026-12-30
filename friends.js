@@ -7,7 +7,7 @@ const onBoard = () => Net.state === 'on', button = (text, act) => { const b = el
 const KEPT = ['focusMin', 'breakMin', 'rounds', 'addMin', 'light', 'sound', 'vol', 'seat', 'little', 'music', 'blind', 'blind2', 'wish', 'ropes', 'bag', 'subject', 'log', 'trips', 'parked'];
 function tellRoom() {                              // called after everything that changes. Sends only what is new
   if (!onBoard() || !Net.bank) return;
-  if (Net.online) { const more = S.beans - Net.bank.beans, off = S.phase === 'focus' && S.began !== S.flew; if (more > 0 || off) { if (off) S.flew = S.began; Net.book(Math.max(0, more), S.flights > Net.bank.flights, Math.max(0, S.mins - (Net.bank.mins || 0))); } }
+  if (Net.online) { const more = S.beans - Net.bank.beans, off = S.phase === 'focus' && S.began !== S.flew; if (more > 0 || off) { if (off) S.flew = S.began; Net.book(Math.max(0, more), S.flights > Net.bank.flights, Math.max(0, S.mins - (Net.bank.mins || 0)), S.stars > (Net.bank.stars || 0)); } }
   const note = Net.people[Net.pid]; if (note && note.who !== S.who) Net.character(S.who); if (note && wearText(S.wear) !== wearText(note.wear) && wearText(S.wear) !== dressed) { dressed = wearText(S.wear); Net.dress(S.wear).then(() => { dressed = null; }); }
   const v = {phase: S.phase, end: Math.round(S.endAt + Net.skew), brk: S.breakMin, over: S.over, paused: !!S.pausedAt, wave: waved && Math.round(waved + Net.skew)}, text = JSON.stringify(v); if (text !== told) { told = text; Net.seat(v); }
   if (kept !== S.changed) { kept = S.changed; Net.keep(JSON.stringify(Object.fromEntries([...KEPT, 'changed'].map(k => [k, S[k]])))); }
@@ -119,10 +119,10 @@ function answerGift(yes) { const m = mates.find(q => q.id === Net.gift?.from); i
 const openRoom = () => Net.start(CONFIG, {
   change: readRoom,
   bank(b) {                                        // the server's number counts. What was earned while there was no connection is added and then checked there
-    const same = S.pid === Net.pid && !onBoard(), n = same ? Math.max(0, S.beans - S.known) : 0, f = same ? Math.max(0, S.flights - S.knownF) : 0, m = same ? Math.max(0, S.mins - S.knownM) : 0; S.knownM = b.mins || 0; S.mins = S.knownM + m; S.known = b.beans; S.knownF = b.flights; S.beans = b.beans + n; S.flights = b.flights + f; S.own = Object.keys(b.own || {}).filter(i => has(ITEMS, i)); for (const at in S.wear) if (!S.own.includes(S.wear[at])) delete S.wear[at]; showLook(); render();
+    const same = S.pid === Net.pid && !onBoard(), n = same ? Math.max(0, S.beans - S.known) : 0, f = same ? Math.max(0, S.flights - S.knownF) : 0, m = same ? Math.max(0, S.mins - S.knownM) : 0; S.knownM = b.mins || 0; S.mins = S.knownM + m; S.known = b.beans; S.knownF = b.flights; S.beans = b.beans + n; S.flights = b.flights + f; S.stars = b.stars || 0; S.own = Object.keys(b.own || {}).filter(i => has(ITEMS, i)); for (const at in S.wear) if (!S.own.includes(S.wear[at])) delete S.wear[at]; showLook(); render();
   },
   board(text) { try { const d = JSON.parse(text || '{}'); if (S.pid !== Net.pid || (d.changed || 0) > S.changed) take(S, d, KEPT); } catch (e) {} if (S.pid !== Net.pid && S.phase !== 'idle' && S.pid) enter(S, 'idle', Date.now()); S.pid = Net.pid; S.name = ''; const p = Net.people[Net.pid] || {}; if (goodWho(p.who)) S.who = p.who; if (p.wear) S.wear = goodWear(p.wear); told = ''; save(); setUp(); },
-  lost() { Object.assign(S, {name: '', beans: 0, flights: 0, log: {}, trips: [], parked: [], subject: '', bag: [], own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, who: STANDARD, flew: 0, pid: '', known: 0, knownF: 0, msg: 'This account was moved or removed.'}); if (S.phase !== 'idle') enter(S, 'idle', Date.now()); save(); setUp(); }
+  lost() { Object.assign(S, {name: '', beans: 0, stars: 0, flights: 0, log: {}, trips: [], parked: [], subject: '', bag: [], own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, who: STANDARD, flew: 0, pid: '', known: 0, knownF: 0, msg: 'This account was moved or removed.'}); if (S.phase !== 'idle') enter(S, 'idle', Date.now()); save(); setUp(); }
 });
 
 start();

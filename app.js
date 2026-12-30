@@ -10,8 +10,11 @@ const clockNow = (s, now) => s.pausedAt || now;                             // a
 const left = (s, now) => s.endAt - clockNow(s, now), gone = (s, now) => clockNow(s, now) - s.startAt;
 const tired = (s, now) => s.sat ? Math.min(1, Math.max(0, ((s.phase === 'idle' ? s.lastAt : now) - s.sat) / (180 * MIN))) : 0;      // 0 = fresh, 1 = three hours in this plane
 function enter(s, phase, now) { s.phase = phase; s.startAt = s.began = now; s.endAt = now + (phase === 'focus' ? s.focusMin : phase === 'break' ? s.once || s.breakMin : 0) * MIN; if (phase !== 'focus') s.once = 0; s.pausedAt = 0; s.over = s.last = false; s.ext = 0; if (phase === 'idle') s.lastAt = now; }
+/* beans and stars only come for the first 4 hours of study in a day (today, or the last 12 hours when you study past midnight), so leaving the timer on brings nothing.
+   The logbook and the study time for the cabinet keep counting. shortcut: only the app holds this limit, the server doesn't know days; give the bank a day counter when cheating through the server matters */
+const DAY_CAP = 240; let unpaid = 0; const capNote = () => unpaid ? ' (4 hours a day is the limit)' : '';
 function earn(s, ms, kind, now) {                                           // 1 bean per studied minute, +5 for finishing at least 5 minutes. The server checks the same. kind = landed | early | over
-  const m = Math.max(0, Math.floor(ms / MIN)), n = m + (kind === 'landed' && m >= 5 ? 5 : 0), name = s.subject.trim() || 'Studying'; s.beans += n;
+  const m = Math.max(0, Math.floor(ms / MIN)), paid = Math.max(0, Math.min(m, DAY_CAP - studied(s, now))), n = paid + (kind === 'landed' && m >= 5 && paid ? 5 : 0), name = s.subject.trim() || 'Studying'; s.beans += n; unpaid = m - paid;
   if (m) {
     s.mins += m; const d = s.log[dayKey(now)] ||= {}; d[name] = (d[name] || 0) + m;
     const was = s.trips[s.trips.length - 1];
@@ -31,14 +34,13 @@ function keepGoing(s, now) {                                                // s
   if (s.phase !== 'break') return false;
   const from = !s.pausedAt && now - s.startAt <= MIN ? s.startAt : now; enter(s, 'focus', now); s.startAt = from; s.endAt = from + OVER_MAX * MIN; s.over = true; s.msg = 'ok you\'re locked in, keep going. your break waits'; return true;
 }
-/* a star: only luck brings one, when a flight of at least 25 minutes is flown to the end. 25 minutes: 1 in 4, 50 minutes: every second time, never more than 9 in 10.
-   Many short flights and a few long ones bring the same over a day, so nobody has to fly in a way that doesn't fit */
-let luck = () => Math.random(); const STAR_MIN = 25, starChance = m => m < STAR_MIN ? 0 : Math.min(.9, m / 100);
+/* a star: only luck brings one, when a flight of at least 25 minutes is flown to the end. Always 1 in 10, however long the flight was (the user's choice) */
+let luck = () => Math.random(); const STAR_MIN = 25, starChance = m => m < STAR_MIN ? 0 : .1;
 function toBreak(s, now, kind, ms) {
-  const n = earn(s, ms, kind, now), star = kind === 'landed' && luck() < starChance(Math.floor(ms / MIN)); if (kind === 'landed') s.flights++; if (star) s.stars++; enter(s, 'break', now);
-  s.msg = kind === 'landed' ? `landed, +${n} beans${star ? ' and a star' : ''}. you can unbuckle now` : `extra time done, +${n} beans. now take a break fr`;
+  const n = earn(s, ms, kind, now), star = kind === 'landed' && luck() < starChance(Math.floor(ms / MIN) - unpaid); if (kind === 'landed') s.flights++; if (star) s.stars++; enter(s, 'break', now);
+  s.msg = kind === 'landed' ? `landed, +${n} beans${star ? ' and a star' : ''}${capNote()}. you can unbuckle now` : `extra time done, +${n} beans${capNote()}. now take a break fr`;
 }
-function landEarly(s, now) { const n = earn(s, gone(s, now), 'early', now); enter(s, 'idle', now); s.msg = `Landed early: +${n} beans, no landing bonus this time cuz you lazy <3`; }
+function landEarly(s, now) { const n = earn(s, gone(s, now), 'early', now); enter(s, 'idle', now); s.msg = `Landed early: +${n} beans${capNote()}, no landing bonus this time cuz you lazy <3`; }
 function nextFlight(s, now) {                                               // break over or skipped
   if (s.round < s.rounds) { s.round++; enter(s, 'focus', now); s.msg = `Flight ${s.round} of ${s.rounds}. Buckle up.`; }
   else { enter(s, 'idle', now); s.msg = 'all flights done, you did good. go again if you want'; }

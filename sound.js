@@ -96,6 +96,7 @@ function sfx(kind, vol, pos, hz) {
   switch (kind) {
     case 'belt': burst(out, 0, .02, 'bandpass', 2400, 3, .8 * v); return burst(out, .07, .03, 'bandpass', 1500, 4, 1 * v);
     case 'cart': return burst(out, 0, .05, 'bandpass', 700 + Math.random() * 900, 5, .3 * v);
+    case 'bell': tone(out, 0, 1865, 1.3, .09 * v); tone(out, 0, 3730, .6, .03 * v); return tone(out, 0, 5595, .25, .012 * v);      // the bell on the shop counter
     case 'clink': tone(out, 0, 2350, .22, .07 * v); return tone(out, 0, 3720, .14, .04 * v);
     case 'fork': return tone(out, 0, 3100 + Math.random() * 900, .09, .022 * v);
     case 'latch': burst(out, 0, .03, 'bandpass', 1100, 3, .8 * v); return tone(out, .02, 170, .09, .16 * v);

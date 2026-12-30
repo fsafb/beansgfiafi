@@ -661,8 +661,8 @@ function buildCabin() {
   cabin.takeOff = () => { lift = clock; };
   let grab = null;
   canvas.addEventListener('pointerdown', e => { if (e.button) return; grab = {x: e.clientX, y: e.clientY, yaw: yawT, pitch: pitchT, far: 0}; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => { if (!grab) return; const dx = e.clientX - grab.x, dy = e.clientY - grab.y, sit = view === 'me'; grab.far = Math.max(grab.far, Math.hypot(dx, dy)); seen = clock; yawT = clampTo(grab.yaw + dx * .0035, sit ? 2.3 : 1.1); pitchT = clampTo(grab.pitch + dy * .003, sit ? 1.15 : .5); });
-  canvas.addEventListener('pointerup', e => { if (grab && grab.far < 6) poke(e); grab = null; }); canvas.addEventListener('pointercancel', () => grab = null);
+  canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) grab = null; if (!grab) return; const dx = e.clientX - grab.x, dy = e.clientY - grab.y, sit = view === 'me'; grab.far = Math.max(grab.far, Math.hypot(dx, dy)); seen = clock; yawT = clampTo(grab.yaw + dx * .0035, sit ? 2.3 : 1.1); pitchT = clampTo(grab.pitch + dy * .003, sit ? 1.15 : .5); });
+  canvas.addEventListener('pointerup', e => { if (grab && grab.far < 6) poke(e); grab = null; }); canvas.addEventListener('pointercancel', () => grab = null); addEventListener('blur', () => grab = null);      // let go somewhere else (Windows key, another window): looking around must not stick to the mouse
 
   /* tap a passenger: chatty on the break, busy during a flight. In your seat you can also press the real call button above you */
   const TALK = {

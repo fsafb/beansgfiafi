@@ -47,11 +47,11 @@ function ding(n) {
   if (!ac) return;
   [659, 523].slice(0, n).forEach((f, i) => { const t = ac.currentTime + .05 + i * .55, o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + 1.4); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 1.5); });
 }
-/* The big dong: a break starts (going down) or is over (going up). It is the loudest sound here and doesn't care about the volume in the settings, because you have to hear it from another tab.
+/* The big dong: a break starts (going down) or is over (going up). It is a bit louder than the other chimes and doesn't care about the volume in the settings, because you have to hear it from another tab.
    It is planned on the clock of the sound card as soon as the end is known. Browsers slow the page down in the background, but not that clock */
 let dong = null; const DONG = 6.8;
 function bigDong(at, up) {
-  const out = ac.createGain(), limit = ac.createDynamicsCompressor(), all = [], notes = up ? [523.25, 659.25, 783.99] : [783.99, 659.25, 523.25]; limit.threshold.value = -5; limit.knee.value = 3; limit.ratio.value = 16; limit.attack.value = .002; limit.release.value = .12; out.gain.value = 1.06; limit.connect(out).connect(ac.destination);
+  const out = ac.createGain(), limit = ac.createDynamicsCompressor(), all = [], notes = up ? [523.25, 659.25, 783.99] : [783.99, 659.25, 523.25]; limit.threshold.value = -5; limit.knee.value = 3; limit.ratio.value = 16; limit.attack.value = .002; limit.release.value = .12; out.gain.value = .53; /* half of what it was: it was too loud */ limit.connect(out).connect(ac.destination);
   for (let r = 0; r < 3; r++) notes.forEach((f, i) => { const t = at + r * 2.15 + i * .36, long = i === 2 ? 1.9 : 1.25; for (const [k, v, l] of [[1, .52, 1], [2, .26, .7], [3, .1, .45], [4.2, .05, .16], [.5, .12, 1]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + long * l); o.connect(g).connect(limit); o.start(t); o.stop(t + long * l + .05); all.push(o); } });
   const d = ac.createConstantSource(), t0 = Math.max(ac.currentTime, at - .25); d.offset.value = 0; d.offset.setValueAtTime(0, t0); d.offset.setTargetAtTime(-.9, t0, .08); d.offset.setTargetAtTime(0, at + DONG - .8, .7); d.connect(quietBus().gain); d.start(t0); d.stop(at + DONG + 5); all.push(d);      // takes the flight noise down for a moment
   return () => { for (const o of all) { try { o.stop(); } catch (e) {} o.disconnect(); } out.disconnect(); };

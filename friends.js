@@ -23,7 +23,7 @@ function readRoom() {
   showAway(); askName(); showMates(); showNames(); showId(); showInvite(); render();
 }
 function showMates() {
-  put('roomText', {on: !Net.online ? 'No connection right now. Your timer keeps running.' : '', new: '', wait: 'Connecting…', guest: '', off: 'Friends are not set up yet.'}[Net.state]); $('roomText').hidden = !$('roomText').textContent;
+  put('roomText', {on: Net.fault ? `Boarding went wrong: ${Net.fault}` : !Net.online ? 'No connection right now. Your timer keeps running.' : '', new: '', wait: slowNote(), guest: '', off: 'Friends are not set up yet.'}[Net.state]); $('roomText').hidden = !$('roomText').textContent;
   if ($('popFriends').hidden) return;
   $('mates').replaceChildren(...mates.map(m => { const li = el('li'), t = el('span', m.name), b = button('Join', () => join(m)); t.append(el('small', mateStatus(m))); b.hidden = !canJoin(S, m, Date.now()); li.append(t, b); if (Net.owner) li.append(roseButton(m)); return li; }));
   $('wave').hidden = !mates.length;
@@ -49,6 +49,9 @@ function showLook() {
   $('closetBox').hidden = !S.own.length; $('closet').replaceChildren(...S.own.filter(id => forMe(id, S.who)).map(id => { const b = button(ITEMS[id][0], () => wearIt(id)); b.setAttribute('aria-pressed', S.wear[ITEMS[id][3]] === id); return b; }));
 }
 
+/* "Connecting…" for longer than 8 seconds: say what it is waiting for, so it can be fixed */
+let waitSince = 0;
+function slowNote() { if (Net.state !== 'wait') { waitSince = 0; return ''; } if (!waitSince) { waitSince = Date.now(); setTimeout(readRoom, 8200); } return Date.now() - waitSince < 8000 ? 'Connecting…' : `Still connecting. It waits for ${Net.why?.() || 'the server'}.`; }
 /* one device at a time: while the account is used on another device this one waits, and a running flight or break stands still */
 let waiting = false, held = false;
 function showAway() {

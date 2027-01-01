@@ -51,7 +51,7 @@ function showLook() {
 
 /* "Connecting…" for longer than 8 seconds: say what it is waiting for, so it can be fixed */
 let waitSince = 0;
-function slowNote() { if (Net.state !== 'wait') { waitSince = 0; return ''; } if (!waitSince) { waitSince = Date.now(); setTimeout(readRoom, 8200); } return Date.now() - waitSince < 8000 ? 'Connecting…' : `Still connecting. It waits for ${Net.why?.() || 'the server'}.`; }
+function slowNote() { if (Net.state !== 'wait') { waitSince = 0; return ''; } if (!waitSince) { waitSince = Date.now(); setTimeout(readRoom, 8200); } return Date.now() - waitSince < 8000 ? 'Connecting…' : `Still connecting. It waits for ${Net.why?.() || 'the server'}.${Net.fault ? ` Fault: ${Net.fault}` : ''}`; }
 /* one device at a time: while the account is used on another device this one waits, and a running flight or break stands still */
 let waiting = false, held = false;
 function showAway() {

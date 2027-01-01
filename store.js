@@ -293,7 +293,7 @@ function build(quiet) {                            // quiet: in small bites, so 
   })().finally(() => { building = null; });
 }
 async function goShop() {
-  if (store || going || !mayShop()) return; going = true; openPop(null); const box = $('shop'); box.hidden = false; box.classList.remove('in');
+  if (store || going || !mayShop()) return; going = true; if (collect(S)) did(); /* going shopping takes the beans from your tray first: you are there, and you want them in the shop */ openPop(null); const box = $('shop'); box.hidden = false; box.classList.remove('in');
   hurry = true; try { if (building) await building.catch(() => {}); if (!parked || parked.lost()) await build(); if (mayShop() && parked) { store = parked; store.enterAgain(); cabin.away = t => store?.frame(t); cabin.away(performance.now() / 1000); store.clock(S.phase === 'break' ? left(S, Date.now()) : null); setTimeout(() => { if (store) box.classList.add('in'); }, 60); } else box.hidden = true; }
   catch (e) { console.error(e); store = null; try { parked?.close(); } catch (x) {} parked = null; cabin.away = null; box.replaceChildren(); box.hidden = true; S.msg = 'The shop didn\'t open. Check your connection and try it again.'; render(); }
   going = hurry = false; playSound();

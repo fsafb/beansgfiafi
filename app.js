@@ -3,7 +3,7 @@ const KEY = 'beanliner-v1';
 /* ================= timer rules (no page access in here, so they can be tested alone) ================= */
 //<logic>
 const S = {beans: 0, stars: 0, flights: 0, focusMin: 25, breakMin: 5, rounds: 1, round: 0, phase: 'idle', startAt: 0, endAt: 0, pausedAt: 0, began: 0, over: false, ext: 0, last: false, sat: 0, lastAt: 0,
-           light: 'auto', sound: 'plane', vol: 50, view: 'cabin', seat: 'window', little: true, silent: true, desk: false, lamp: true, night: '', asked: '', blue: false, shader: true, hand: false, perf: 'high', quality: 'auto', fps: 'auto', blur: true, beams: true, blind: 'open', blind2: '', screen: 'on', music: true, own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, bag: [], name: '', who: 'b100', once: 0, pid: '', flew: 0, known: 0, knownF: 0, changed: 0, addMin: 15, subject: '', log: {}, trips: [], parked: [], msg: 'Boarding complete. Set your times and take off.'};
+           light: 'auto', sound: 'plane', vol: 50, view: 'cabin', seat: 'window', little: true, silent: true, desk: false, lamp: true, night: '', asked: '', blue: false, shader: true, hand: false, perf: 'high', quality: 'auto', fps: 'auto', blur: true, beams: true, blind: 'open', blind2: '', screen: 'on', music: true, own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, bag: [], name: '', who: 'b100', once: 0, pid: '', flew: 0, known: 0, knownF: 0, changed: 0, addMin: 15, subject: '', log: {}, trips: [], parked: [], bowl: 0, treat: 0, rotAt: 0, rotTreat: 0, msg: 'Boarding complete. Set your times and take off.'};      // bowl: beans served on your tray, treat: 1 when a dessert (a star) came with them, rotAt: when they went bad
 const MIN = 60000, EXTRA_BREAKS = 2, OVER_MAX = 180;
 const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const clockNow = (s, now) => s.pausedAt || now;                             // a paused flight stands still
@@ -14,7 +14,7 @@ function enter(s, phase, now) { s.phase = phase; s.startAt = s.began = now; s.en
    The logbook and the study time for the cabinet keep counting. shortcut: only the app holds this limit, the server doesn't know days; give the bank a day counter when cheating through the server matters */
 const DAY_CAP = 240; let unpaid = 0; const capNote = () => unpaid ? ' (4 hours a day is the limit)' : '';
 function earn(s, ms, kind, now) {                                           // 1 bean per studied minute, +5 for finishing at least 5 minutes. The server checks the same. kind = landed | early | over
-  const m = Math.max(0, Math.floor(ms / MIN)), paid = Math.max(0, Math.min(m, DAY_CAP - studied(s, now))), n = paid + (kind === 'landed' && m >= 5 && paid ? 5 : 0), name = s.subject.trim() || 'Studying'; s.beans += n; unpaid = m - paid;
+  const m = Math.max(0, Math.floor(ms / MIN)), paid = Math.max(0, Math.min(m, DAY_CAP - studied(s, now))), n = paid + (kind === 'landed' && m >= 5 && paid ? 5 : 0), name = s.subject.trim() || 'Studying'; if (kind === 'early') s.beans += n; else s.bowl += n; unpaid = m - paid;      // landing early is your own tap, so that pays at once. Everything else is served
   if (m) {
     s.mins += m; const d = s.log[dayKey(now)] ||= {}; d[name] = (d[name] || 0) + m;
     const was = s.trips[s.trips.length - 1];
@@ -31,34 +31,40 @@ function togglePause(s, now) {
 function addTime(s, min) { if (s.phase !== 'focus' || s.over || !(min > 0)) return false; s.endAt += min * MIN; s.msg = `${min} more minutes of flight time.`; return true; }
 function moreBreak(s) { if (s.phase !== 'break' || s.ext >= EXTRA_BREAKS) return false; s.ext++; s.endAt += 5 * MIN; s.last = false; s.msg = s.ext < EXTRA_BREAKS ? '5 more minutes of break.' : '5 more minutes. That was the last extension.'; return true; }
 function keepGoing(s, now) {                                                // study on; the break waits. Pressed within a minute, it counts from the landing
-  if (s.phase !== 'break') return false;
+  if (s.phase !== 'break') return false; collect(s);
   const from = !s.pausedAt && now - s.startAt <= MIN ? s.startAt : now; enter(s, 'focus', now); s.startAt = from; s.endAt = from + OVER_MAX * MIN; s.over = true; s.msg = 'ok you\'re locked in, keep going. your break waits'; return true;
 }
 /* a star: only luck brings one, when a flight of at least 25 minutes is flown to the end. Always 1 in 10, however long the flight was (the user's choice) */
 let luck = () => Math.random(); const STAR_MIN = 25, starChance = m => m < STAR_MIN ? 0 : .1;
+/* What a flight earns is served in a bowl on your tray, and it is only yours once you take it during the break. When the clock ends the break and nobody took it, the beans rot
+   and the dessert (the star) breaks: somebody who is asleep earns nothing. Ending the break yourself takes the bowl for you, because then you are there */
 function toBreak(s, now, kind, ms) {
-  const n = earn(s, ms, kind, now), star = kind === 'landed' && luck() < starChance(Math.floor(ms / MIN) - unpaid); if (kind === 'landed') s.flights++; if (star) s.stars++; enter(s, 'break', now);
-  s.msg = kind === 'landed' ? `landed, +${n} beans${star ? ' and a star' : ''}${capNote()}. you can unbuckle now` : `extra time done, +${n} beans${capNote()}. now take a break fr`;
+  const n = earn(s, ms, kind, now), star = kind === 'landed' && n > 0 && luck() < starChance(Math.floor(ms / MIN) - unpaid); if (kind === 'landed') s.flights++; if (star) s.treat = 1; enter(s, 'break', now);
+  s.msg = !n ? (kind === 'landed' ? `landed, +0 beans${capNote()}. you can unbuckle now` : `extra time done, +0 beans${capNote()}. now take a break fr`)
+    : kind === 'landed' ? `landed. ${n} beans${star ? ' and a dessert' : ''} are on your tray${capNote()}. take them before the break ends` : `extra time done. ${n} more beans are on your tray${capNote()}. now take a break fr`;
 }
+function collect(s) { const n = s.bowl, star = s.treat; if (s.phase !== 'break' || !n && !star) return false; s.beans += n; s.stars += star; s.bowl = s.treat = 0; s.msg = `+${n} beans${star ? ' and a star' : ''}. enjoy your break`; return true; }
+function spoil(s, now) { const n = s.bowl, star = s.treat; if (!n && !star) return ''; s.bowl = s.treat = 0; s.rotAt = now; s.rotTreat = star; return ` Your ${n} beans went bad${star ? ' and the dessert broke' : ''}. Nobody took them.`; }
+function skipBreak(s, now) { collect(s); nextFlight(s, now); }
 function landEarly(s, now) { const n = earn(s, gone(s, now), 'early', now); enter(s, 'idle', now); s.msg = `Landed early: +${n} beans${capNote()}, no landing bonus this time cuz you lazy <3`; }
 function nextFlight(s, now) {                                               // break over or skipped
   if (s.round < s.rounds) { s.round++; enter(s, 'focus', now); s.msg = `Flight ${s.round} of ${s.rounds}. Buckle up.`; }
   else { enter(s, 'idle', now); s.msg = 'all flights done, you did good. go again if you want'; }
 }
 /* the clock of the computer was set back: everything moves with it, so the flight goes on where it was */
-function clockBack(s, d) { for (const k of ['startAt', 'endAt', 'pausedAt', 'began', 'sat', 'lastAt', 'flew']) if (s[k]) s[k] -= d; }
+function clockBack(s, d) { for (const k of ['startAt', 'endAt', 'pausedAt', 'began', 'sat', 'lastAt', 'flew', 'rotAt']) if (s[k]) s[k] -= d; }
 /* takes over saved data. Only what has the right type, so a broken save can never break the page */
 function take(s, d, keys = Object.keys(s)) {
   if (!d || typeof d !== 'object') return; const ok = (a, b) => typeof a === typeof b && Array.isArray(a) === Array.isArray(b) && a !== null && (typeof a !== 'number' || Number.isFinite(a));
-  for (const k of keys) if (has(d, k) && ok(d[k], s[k])) s[k] = d[k]; if (!['idle', 'focus', 'break'].includes(s.phase)) s.phase = 'idle'; for (const k of ['beans', 'stars', 'flights', 'mins']) s[k] = Math.max(0, s[k]);
+  for (const k of keys) if (has(d, k) && ok(d[k], s[k])) s[k] = d[k]; if (!['idle', 'focus', 'break'].includes(s.phase)) s.phase = 'idle'; for (const k of ['beans', 'stars', 'flights', 'mins']) s[k] = Math.max(0, s[k]); const on = s.phase === 'break'; s.bowl = on ? Math.min(725, Math.max(0, Math.floor(s.bowl))) : 0; s.treat = on && s.treat ? 1 : 0;      // a bowl only stands there on a break, and never holds more than the longest flight
   const log = {}; for (const [day, l] of Object.entries(s.log)) if (l && typeof l === 'object') { const o = Object.entries(l).filter(([, m]) => Number.isFinite(m) && m > 0); if (o.length) log[day] = Object.fromEntries(o); } s.log = log;
 }
 const late = (s, now) => now - s.endAt < 90000 ? s.endAt : now;             // in the background a browser may only look once a minute. The break still starts when the flight really ended
 function advance(s, now) {                                                  // returns how many chimes to play, 3 = the big dong
   if (s.phase === 'idle' || s.pausedAt) return 0;
   if (s.phase === 'break') {
-    if (now >= s.endAt) { nextFlight(s, now); return 3; }
-    if (!s.last && left(s, now) <= Math.min(MIN, (s.endAt - s.startAt) * .3)) { s.last = true; s.msg = 'Please return to your seats. The break is almost over.'; return 1; }
+    if (now >= s.endAt) { const lost = spoil(s, now); nextFlight(s, now); s.msg += lost; return 3; }
+    if (!s.last && left(s, now) <= Math.min(MIN, (s.endAt - s.startAt) * .3)) { s.last = true; s.msg = s.bowl || s.treat ? 'The break is almost over. Your beans are still on the tray.' : 'Please return to your seats. The break is almost over.'; return 1; }
     return 0;
   }
   if (now < s.endAt) return 0;
@@ -225,7 +231,7 @@ function render() {
   put('phase', idle ? 'Boarding' : (S.pausedAt ? 'Paused' : focus ? S.over ? 'Extra time' : 'In flight' : 'Break') + (S.rounds > 1 ? ` · ${S.round} of ${S.rounds}` : ''));
   put('go', idle ? 'Take off' : brk ? 'Skip break' : 'Start break'); $('go').hidden = focus && !S.over; $('hold').hidden = idle; put('hold', S.pausedAt ? 'Resume' : 'Pause');
   $('time').style.fontSize = Math.min(54, Math.floor((brk || S.over ? 110 : 190) / t.length / .53)) + 'px';       // long times next to two buttons get smaller
-  $('subject').hidden = focus && !!S.subject.trim() && document.activeElement !== $('subject'); $('setup').hidden = !idle; $('parkForm').hidden = !focus; $('addRow').hidden = !focus || S.over; $('breakRow').hidden = !brk;
+  $('subject').hidden = focus && !!S.subject.trim() && document.activeElement !== $('subject'); $('setup').hidden = !idle; $('parkForm').hidden = !focus; $('addRow').hidden = !focus || S.over; $('breakRow').hidden = !brk; $('bowlRow').hidden = !brk || !S.bowl && !S.treat; put('bowlBtn', `Take your ${S.bowl} beans${S.treat ? ' and the dessert' : ''}`);
   const n = EXTRA_BREAKS - S.ext; $('more').setAttribute('aria-disabled', !n); put('more', n ? `+5 min (${n} left)` : 'you getting greedy');
   $('landRow').hidden = idle; shopRow(); $('land').hidden = !focus || S.over; $('call').setAttribute('aria-disabled', !brk || S.last); $('call').classList.toggle('on', !!cabin.call); put('call', cabin.call === 'coming' ? 'She is coming' : cabin.call === 'here' ? 'She is here' : 'Call attendant');
   $('parked').hidden = focus || !S.parked.length; mateRow(); showGift(); tellRoom(); if (!$('popFriends').hidden) showMates();
@@ -267,7 +273,7 @@ function offer(done) {                             // what she says, and what yo
 
 $('go').addEventListener('click', e => {
   const now = Date.now(); if (e.detail > 1 && now - S.began < 600) return;      // the second half of a double click must not press the next button
-  if (S.phase === 'idle') takeOff(S, now); else if (S.phase === 'break') nextFlight(S, now); else if (S.over) toBreak(S, now, 'over', gone(S, now)); else return;
+  if (S.phase === 'idle') takeOff(S, now); else if (S.phase === 'break') skipBreak(S, now); else if (S.over) toBreak(S, now, 'over', gone(S, now)); else return;
   did(S.phase === 'break' ? 2 : 1); if (S.phase === 'focus') { cabin.takeOff(); spoolUp(); } captain(S.phase === 'idle' ? 0 : 5);
 });
 $('hold').addEventListener('click', e => { if (S.phase !== 'idle' && !(e.detail > 1 && Date.now() - S.began < 600)) { togglePause(S, Date.now()); did(); } });
@@ -279,6 +285,7 @@ document.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click',
 $('addMin').addEventListener('keydown', e => { if (e.key === 'Enter') { S.addMin = e.target.value = clamp(e.target.value, 1, 180, 15); if (addTime(S, S.addMin)) did(); } });
 $('more').addEventListener('click', () => { if (moreBreak(S)) return did(); if (S.phase === 'break') { S.msg = 'bro no more breaks, you had 2 already'; sfx('nope', 1); render(); } });
 $('keep').addEventListener('click', () => { if (keepGoing(S, Date.now())) did(1); });
+const takeBowl = () => { if (collect(S)) { sfx('clink', .5); did(); } }; $('bowlBtn').addEventListener('click', takeBowl); cabin.onBowl = takeBowl;      // the button, or a tap on the bowl itself
 $('parkForm').addEventListener('submit', e => { e.preventDefault(); const t = $('thought').value.trim(); if (!t) return; S.parked = [...S.parked, t].slice(-30); $('thought').value = ''; S.msg = 'noted, forget about it till your break'; showParked(); did(); });
 $('subject').addEventListener('input', e => { S.subject = e.target.value; save(); });
 $('subject').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });

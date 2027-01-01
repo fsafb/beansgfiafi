@@ -37,7 +37,7 @@ function playSound() {
 }
 let song = null, tune = null;                      // the guitar in the shop: loaded when you go in for the first time, then it goes round without a gap
 async function shopMusic() {
-  const want = () => !!cabin.away && S.music; if (want() && !song) { song = load('song.js').then(() => ac.decodeAudioData(Uint8Array.from(atob(SONG.mp3), c => c.charCodeAt(0)).buffer)); song.catch(e => { console.warn(e.message); song = null; }); }
+  const want = () => !!cabin.away && S.music && !Net.away;      /* Net.away: the account is used on another device, this one is silent */ if (want() && !song) { song = load('song.js').then(() => ac.decodeAudioData(Uint8Array.from(atob(SONG.mp3), c => c.charCodeAt(0)).buffer)); song.catch(e => { console.warn(e.message); song = null; }); }
   if (want() && !tune) { const b = await song?.catch(() => null); if (b && want() && !tune) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = SONG.from; s.loopEnd = SONG.to; g.gain.value = 0; s.connect(g).connect(quietBus()); s.start(); tune = {s, g}; } }
   if (!tune) return; tune.g.gain.setTargetAtTime(want() ? (S.vol / 100) ** 1.5 * .9 : 0, ac.currentTime, want() ? .7 : .25); if (!want()) { tune.s.stop(ac.currentTime + 1.6); tune = null; }
 }

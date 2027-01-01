@@ -258,7 +258,7 @@ function sweet(now) {                              // every 20 to 40 minutes, an
   if (!sweetBag.length) sweetBag = [...SWEET]; S.msg = sweetBag.splice(Math.floor(Math.random() * sweetBag.length), 1)[0]; sweetAt = now + sweetWait();
 }
 let ticked = 0;
-function tick() { const now = Date.now(); if (lampBack(S, now)) { save(); showSettings(); } if (now < ticked - 5000) { clockBack(S, ticked - now); save(); } ticked = now; const key = S.phase + S.endAt, up = S.phase === 'break', n = advance(S, Date.now()); if (n) { if (n === 3) dongNow(key, up); did(n === 3 ? 0 : n); if (S.phase === 'focus') cabin.takeOff(); captain(S.phase === 'idle' ? 0 : S.last ? 1.4 : 5, n === 3 ? DONG : 1.7); } else { sweet(now); render(); planDong(); } }
+function tick() { const now = Date.now(); if (Net.away) return; /* used on another device: everything here waits */ if (lampBack(S, now)) { save(); showSettings(); } if (now < ticked - 5000) { clockBack(S, ticked - now); save(); } ticked = now; const key = S.phase + S.endAt, up = S.phase === 'break', n = advance(S, Date.now()); if (n) { if (n === 3) dongNow(key, up); did(n === 3 ? 0 : n); if (S.phase === 'focus') cabin.takeOff(); captain(S.phase === 'idle' ? 0 : S.last ? 1.4 : 5, n === 3 ? DONG : 1.7); } else { sweet(now); render(); planDong(); } }
 function ring() {                                  // the call button only works on the break
   if (S.phase !== 'break' || S.last) { S.msg = S.last ? 'too late, call her next break' : 'shes buckled in too, call her on your break'; sfx('nope', 1); return render(); }
   if (cabin.call || !cabin.ring) return;

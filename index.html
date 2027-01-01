@@ -119,10 +119,11 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
 #pick label{font-weight:800}
 #pick p{margin:0;color:#b3261e;font-size:14px}
 #pick p:empty{display:none}
-#ask{border:0;border-radius:16px;padding:20px;background:#111a3a;color:var(--ink);width:min(380px,calc(100% - 24px))}
-#ask::backdrop{background:#0b1230b3}
-#ask h2{font:800 20px/1.2 var(--display);margin:0;overflow-wrap:anywhere}
-#ask p{color:var(--muted);overflow-wrap:anywhere}
+#ask,#away{border:0;border-radius:16px;padding:20px;background:#111a3a;color:var(--ink);width:min(380px,calc(100% - 24px))}
+#ask::backdrop,#away::backdrop{background:#0b1230b3}
+#ask h2,#away h2{font:800 20px/1.2 var(--display);margin:0;overflow-wrap:anywhere}
+#ask p,#away p{color:var(--muted);overflow-wrap:anywhere}
+#away p:empty{display:none}
 #ask select{width:100%;margin-bottom:14px}
 #ask .wide{width:100%;background:var(--field);border:2px solid var(--edge);border-radius:10px;padding:9px 10px;margin-bottom:14px}
 #pickId{margin-top:8px;width:100%}
@@ -154,6 +155,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
   <div id="gift" role="dialog" aria-labelledby="giftText" hidden><canvas width="240" height="240" aria-hidden="true"></canvas><p id="giftText"></p><div><button type="button" id="giftYes">Take it</button><button type="button" id="giftNo">No, thanks</button></div></div>
   <div id="shop" role="dialog" aria-label="Shop" hidden></div>
   <dialog id="pick" aria-labelledby="pickName"><form method="dialog"><label id="pickName" for="newName">Username</label><input id="newName" type="text" maxlength="16" autocomplete="off" required><p id="pickError" role="alert"></p><button>Continue</button><button type="button" class="soft" id="pickId">I have an account ID</button></form></dialog>
+  <dialog id="away" aria-labelledby="awayTitle"><h2 id="awayTitle">You're on another device now</h2><p>This one waits for you. A flight or a break here stands still until you're back.</p><p id="awayNote" role="alert"></p><div class="btns small"><button type="button" id="awayBtn">Use it here</button></div></dialog>
   <dialog id="ask" aria-labelledby="askTitle"><h2 id="askTitle"></h2><p id="askText"></p><div id="askMore"></div><div class="btns small"><button type="button" class="soft" id="askNo">Cancel</button><button type="button" id="askYes"></button></div></dialog>
   <div id="top">
     <p id="msg" class="glass" role="status">Boarding complete. Set your times and take off.</p>
@@ -327,11 +329,11 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
 <script src="cabin.js?v=16a75b0b"></script>
 <script src="moments.js?v=96516755"></script>
 <script src="voices.js?v=f85f74cb"></script>
-<script src="sound.js?v=bf38f0ae"></script>
+<script src="sound.js?v=eb3d89e5"></script>
 <script src="config.js"></script>
-<script src="net.js?v=fabeb817"></script>
-<script src="app.js?v=df39195c"></script>
+<script src="net.js?v=45f97dc0"></script>
+<script src="app.js?v=b6d4c241"></script>
 <script src="store.js?v=5e1355f2"></script>
-<script src="friends.js?v=41747c67"></script>
+<script src="friends.js?v=a6921c15"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ const onBoard = () => Net.state === 'on', button = (text, act) => { const b = el
 /* what the server keeps of S. The running flight and graphics settings stay in this browser */
 const KEPT = ['focusMin', 'breakMin', 'rounds', 'addMin', 'light', 'sound', 'vol', 'seat', 'little', 'music', 'blind', 'blind2', 'wish', 'ropes', 'bag', 'subject', 'log', 'trips', 'parked'];
 function tellRoom() {                              // called after everything that changes. Sends only what is new
-  if (!onBoard() || !Net.bank) return;
+  if (!onBoard() || !Net.bank || Net.away) return;
   if (Net.online) { const more = S.beans - Net.bank.beans, off = S.phase === 'focus' && S.began !== S.flew; if (more > 0 || off) { if (off) S.flew = S.began; Net.book(Math.max(0, more), S.flights > Net.bank.flights, Math.max(0, S.mins - (Net.bank.mins || 0)), S.stars > (Net.bank.stars || 0)); } }
   const note = Net.people[Net.pid]; if (note && note.who !== S.who) Net.character(S.who); if (note && wearText(S.wear) !== wearText(note.wear) && wearText(S.wear) !== dressed) { dressed = wearText(S.wear); Net.dress(S.wear).then(() => { dressed = null; }); }
   const v = {phase: S.phase, end: Math.round(S.endAt + Net.skew), brk: S.breakMin, over: S.over, paused: !!S.pausedAt, wave: waved && Math.round(waved + Net.skew)}, text = JSON.stringify(v); if (text !== told) { told = text; Net.seat(v); }
@@ -20,7 +20,7 @@ function readRoom() {
     if (m.wave && m.wave !== (o ? o.wave : 0) && now - m.wave < 15000) { cabin.wave?.(m.id); if (S.phase !== 'focus') S.msg = `${m.name} waves at you.`; }
   }
   roseNews(); const key = l => l.map(m => m.id + m.name + m.who + wearText(m.wear) + m.stage + m.flower + m.dry).join(); if (key(was) !== key(mates)) cabin.friends?.(mates); else { for (const m of mates) Object.assign(was.find(q => q.id === m.id), m); mates = was; }
-  askName(); showMates(); showNames(); showId(); showInvite(); render();
+  showAway(); askName(); showMates(); showNames(); showId(); showInvite(); render();
 }
 function showMates() {
   put('roomText', {on: !Net.online ? 'No connection right now. Your timer keeps running.' : '', new: '', wait: 'Connecting…', guest: '', off: 'Friends are not set up yet.'}[Net.state]); $('roomText').hidden = !$('roomText').textContent;
@@ -49,6 +49,14 @@ function showLook() {
   $('closetBox').hidden = !S.own.length; $('closet').replaceChildren(...S.own.filter(id => forMe(id, S.who)).map(id => { const b = button(ITEMS[id][0], () => wearIt(id)); b.setAttribute('aria-pressed', S.wear[ITEMS[id][3]] === id); return b; }));
 }
 
+/* one device at a time: while the account is used on another device this one waits, and a running flight or break stands still */
+let waiting = false, held = false;
+function showAway() {
+  if (!!Net.away !== waiting) { waiting = !waiting; held = waiting && S.phase !== 'idle' && !S.pausedAt; if (held) { S.pausedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} } playSound(); planDong(); }      /* not with save(): that would make this device's save look newer than the one of the other device */
+  const d = $('away'), on = waiting && !$('start'); if (on && !d.open) { put('awayNote', ''); d.showModal(); } else if (!on && d.open) d.close();
+}
+addEventListener('boarded', showAway); $('away').addEventListener('cancel', e => e.preventDefault()); $('away').addEventListener('close', showAway);
+$('awayBtn').addEventListener('click', e => { const mine = held; if (e.detail > 1) return; if (!Net.here()) return put('awayNote', 'No connection right now. Try it again.'); if (mine && S.pausedAt) { togglePause(S, Date.now()); did(); } });
 /* usernames: picked once, on the first visit. After that only the owner can change them */
 function askName() { const d = $('pick'); if (Net.state === 'new' && !d.open) { if (!$('start')) d.showModal(); } else if (Net.state !== 'new' && Net.state !== 'wait' && d.open) d.close(); }
 addEventListener('boarded', askName); $('pick').addEventListener('cancel', e => e.preventDefault());
@@ -122,7 +130,7 @@ const openRoom = () => Net.start(CONFIG, {
   bank(b) {                                        // the server's number counts. What was earned while there was no connection is added and then checked there
     const same = S.pid === Net.pid && !onBoard(), n = same ? Math.max(0, S.beans - S.known) : 0, f = same ? Math.max(0, S.flights - S.knownF) : 0, m = same ? Math.max(0, S.mins - S.knownM) : 0; S.knownM = b.mins || 0; S.mins = S.knownM + m; S.known = b.beans; S.knownF = b.flights; S.beans = b.beans + n; S.flights = b.flights + f; S.stars = b.stars || 0; S.own = Object.keys(b.own || {}).filter(i => has(ITEMS, i)); for (const at in S.wear) if (!S.own.includes(S.wear[at])) delete S.wear[at]; showLook(); render();
   },
-  board(text) { try { const d = JSON.parse(text || '{}'); if (S.pid !== Net.pid || (d.changed || 0) > S.changed) take(S, d, KEPT); } catch (e) {} if (S.pid !== Net.pid && S.phase !== 'idle' && S.pid) enter(S, 'idle', Date.now()); S.pid = Net.pid; S.name = ''; const p = Net.people[Net.pid] || {}; if (goodWho(p.who)) S.who = p.who; if (p.wear) S.wear = goodWear(p.wear); told = ''; save(); setUp(); },
+  board(text, all) { try { const d = JSON.parse(text || '{}'); if (all || S.pid !== Net.pid || (d.changed || 0) > S.changed) take(S, d, KEPT); } catch (e) {} if (S.pid !== Net.pid && S.phase !== 'idle' && S.pid) enter(S, 'idle', Date.now()); S.pid = Net.pid; S.name = ''; const p = Net.people[Net.pid] || {}; if (goodWho(p.who)) S.who = p.who; if (p.wear) S.wear = goodWear(p.wear); told = ''; save(); setUp(); },
   lost() { Object.assign(S, {name: '', beans: 0, stars: 0, flights: 0, log: {}, trips: [], parked: [], subject: '', bag: [], own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, who: STANDARD, flew: 0, pid: '', known: 0, knownF: 0, msg: 'This account was moved or removed.'}); if (S.phase !== 'idle') enter(S, 'idle', Date.now()); save(); setUp(); }
 });
 

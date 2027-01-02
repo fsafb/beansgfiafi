@@ -738,12 +738,14 @@ function buildCabin() {
   /* The shaders are prepared in the background before the first picture, so nothing hangs while loading or when something shows up for the first time */
   /* the graphics card can lose everything (driver restart, laptop wakes up, phone out of memory). three.js rebuilds its part, this is ours */
   $('cabin').addEventListener('webglcontextrestored', () => { crowd.plug(); asked = null; spent = 0; soften(); shadowAt = 0; side6 = 0; picAt = clock; jump = true; });
-  const ready = gl.getExtension('KHR_parallel_shader_compile'); let since = 0; cabin.ready = false;
-  const lag = s => { if (globalThis.LAG) LAG.step = s; };      // for the start log in first.js: what this picture was busy with
+  const ready = gl.getExtension('KHR_parallel_shader_compile'); let since = 0, shinyDone = false; cabin.ready = false;
+  const lag = s => { const L = globalThis.LAG; if (!L || !intro.on && !L.step) return; const now = performance.now(); if (L.step && now - L.at > 40 && L.marks.length < 200) L.marks.push([L.at, now - L.at, L.step]); L.step = intro.on ? s : ''; L.at = now; };      // for the start log in first.js: which step of a picture took long
   function warm(ms) {
-    lag('the cabin gets its graphics programs ready'); if (!since) { since = ms; renderer.debug.checkShaderErrors = false; if (post) { post.use(S.shader); post.prepare(() => renderer.compile(scene, cam)); } else renderer.compile(scene, cam); const first = pmrem.fromCubemap(shown6.texture); shinyMat.envMap = first.texture; shinyMat.needsUpdate = true; if (post) post.prepare(() => renderer.compile(scene, cam)); shinyMat.envMap = null; shinyMat.needsUpdate = true; first.dispose(); }
-    if (ready && ms - since < 9000 && renderer.info.programs.some(p => !gl.getProgramParameter(p.program, ready.COMPLETION_STATUS_KHR))) return false;
-    if (post && renderer.info.programs.some(p => !gl.getProgramParameter(p.program, gl.LINK_STATUS))) { post.off = true; post.use(false); } renderer.debug.checkShaderErrors = true; return cabin.ready = true;      // a graphics driver that refuses a program gets the plain picture
+    lag('graphics programs'); const busy = () => ready && ms - since < 9000 && renderer.info.programs.some(p => !gl.getProgramParameter(p.program, ready.COMPLETION_STATUS_KHR));      // the driver builds them side by side, we only ask if it is done (see fix_three.py)
+    if (!since) { since = ms; renderer.debug.checkShaderErrors = false; if (post) { post.use(S.shader); post.prepare(() => renderer.compile(scene, cam)); } else renderer.compile(scene, cam); }
+    if (busy()) return false;
+    if (!shinyDone) { shinyDone = true; const first = pmrem.fromCubemap(shown6.texture); shinyMat.envMap = first.texture; shinyMat.needsUpdate = true; if (post) post.prepare(() => renderer.compile(scene, cam)); shinyMat.envMap = null; shinyMat.needsUpdate = true; first.dispose(); if (busy()) return false; }      // only now: drawing this little picture waits for its own program, and that would queue behind all the others
+    if (post && renderer.info.programs.some(p => !gl.getProgramParameter(p.program, gl.LINK_STATUS))) { post.off = true; post.use(false); } renderer.debug.checkShaderErrors = true; globalThis.LAG?.rows.push([performance.now(), `cabin: ${renderer.info.programs.length} graphics programs ready after ${((performance.now() - since) / 1000).toFixed(1)} s${ready ? '' : ', one by one'}`]); return cabin.ready = true;      // a graphics driver that refuses a program gets the plain picture
   }
   function frame(ms) {
     lag(''); if (cabin.away) cabin.away(ms / 1000); if (cabin.away && !(shot && cabin.ready)) { last = ms; return requestAnimationFrame(frame); }      // you are in the shop: nothing is drawn here
@@ -751,7 +753,7 @@ function buildCabin() {
     if (!cabin.ready && !warm(ms)) return requestAnimationFrame(frame);
     if (intro.on && frames > 7) { intro.ready(); last = ms; return requestAnimationFrame(frame); }      // still behind the start screen: a few pictures to get everything onto the graphics card, then it waits
     if (frames && !shot && ms - last < 780 / pace()) return requestAnimationFrame(frame);
-    if (intro.on) lag('the cabin draws its first pictures');
+    lag('first pictures: the scene');
     const dt = Math.min(.1, Math.max(0, (ms - last) / 1000)); last = ms; clock = ms / 1000; const t = still ? 0 : clock, brk = S.phase === 'break' && !S.last, first = frames === 0, k9 = still || first ? 1 : 1 - Math.exp(-dt * 9);
     const m = shot ? 'day' : lightMode() === 'midnight' && S.blue ? 'blue' : lightMode(); if (m !== mode) { fade = S.light === 'auto' && setTo === 'auto' + S.blue && !shot && !first ? 0 : 1; mode = PAL[m] ? m : 'day'; for (const g of guys) if (g.act !== 'shoulder') g.next = Math.min(g.next, clock + 2 + Math.random() * 20); playSound(); } setTo = S.light + S.blue; if (bedtime() !== asleepNow) { asleepNow = bedtime(); playSound(); }
     let blend = still || first || jump ? 1 : 1 - Math.exp(-dt * 1.6); if (fade < 1 && blend < 1) { const f = x => x * x * (3 - 2 * x), was = f(fade); fade = Math.min(1, fade + dt / 60); blend = (f(fade) - was) / (1 - was); }      // when the hour changes the light, it takes a minute. When you change it in Settings (the light or the blue fog), a moment
@@ -823,9 +825,10 @@ function buildCabin() {
       const sees = view === 'me' && !shot && !g.walk && headOf(g).sub(cam.position).normalize().dot(cam.getWorldDirection(LOOK)) > .86; g.seenAt = sees ? g.seenAt ?? clock : null;
       if (sees && clock - g.seenAt > .6 && !(g.watch?.happy && clock < g.watch.till)) { g.back ??= {p: V(0, 0, 0), till: 0}; g.back.p.copy(cam.position); g.back.till = clock + .8; g.watch = g.back; } }
     scene.updateMatrixWorld(); steaming(); crowd.step(); if (cut || veilAt.distanceToSquared(cam.position) > 1e-4) { veilAt.copy(cam.position); const near = q => q[0].distanceToSquared(veilAt); crowd.veils(veilAt, shot ? [] : seatBack.filter(q => near(q) > .09).sort((a, b) => near(a) - near(b)).slice(0, 10)); }
-    if (clock > shadowAt) shadows(); if (clock > picAt && frames > 4 && (post?.on || mode !== 'day')) takePicture(); mirrorWindows(dt, cut); place(); crowd.view(cam); frames++;
+    if (clock > shadowAt) { lag('first pictures: shadows'); shadows(); } if (clock > picAt && frames > 4 && (post?.on || mode !== 'day')) { lag('first pictures: small picture'); takePicture(); } lag('first pictures: windows'); mirrorWindows(dt, cut); lag('first pictures: the scene'); place(); crowd.view(cam); frames++;
     const b = $('bubble'), o = $('offer'), here = cabin.call === 'here'; b.hidden = !(talker && clock < talkEnd) || !pin(b, talker.seat.position.clone().setY(1.38));
     if (o.hidden === here) { o.hidden = !here; if (here) offer(); } if (here) { if (job.item && !o.dataset.done) offer(job.item); pin(o, V(crew.position.x, 1.42, job.z), true); }
+    lag('first pictures: drawing');
     if (post && !post.off) {
       if (timer && !asked) { asked = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, asked); asked.open = true; }
       post.render({t, blend, mode, view, ray: RAY, sunCol: cur.sun, power: sun.intensity, cut});

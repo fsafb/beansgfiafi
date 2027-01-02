@@ -159,4 +159,4 @@ const openRoom = () => Net.start(CONFIG, {
   lost() { Object.assign(S, {name: '', beans: 0, stars: 0, flights: 0, log: {}, trips: [], parked: [], subject: '', bag: [], own: [], wear: {}, wish: [], mins: 0, knownM: 0, ropes: 0, who: STANDARD, flew: 0, pid: '', known: 0, knownF: 0, msg: 'This account was moved or removed.'}); if (S.phase !== 'idle') enter(S, 'idle', Date.now()); save(); setUp(); }
 });
 
-start();
+(function begin() { if (intro.on && intro.jumping?.()) return setTimeout(begin, 100); start(); })();      // not in the middle of the jump on the start screen: building the cabin keeps the page busy for over half a second (measured with the start log)

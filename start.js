@@ -150,8 +150,9 @@ intro.ready = () => { done = true; };      // called by the cabin after its firs
 addEventListener('load', () => setTimeout(intro.ready, 20000), off);      // whatever happens to the graphics, the timer can always be reached
 
 /* ---------- first tap: he jumps, then the plane comes and then the bar ---------- */
-const jump = () => { if (state !== 'wait') return; state = 'open'; clearInterval(alone); moving().forEach(a => a.updatePlaybackRate(.001)); root.classList.replace('wait', 'open');      // the world stays still until he is in the air, also in the moment before he jumps
-  root.setAttribute('aria-label', 'Loading'); ambient(); later(() => dive(size()), 350); later(root.fly, mid ? 2400 : 4400); later(() => { flown = true; if (!mid) barAt = performance.now(); if (!mid || p < .985) root.classList.add('bar'); }, mid ? 3000 : 5200); };
+let diving = false; intro.jumping = () => diving;      // while he jumps the cabin behind waits: its first pictures are heavy for the graphics card and made the jump stutter
+const jump = () => { if (state !== 'wait') return; state = 'open'; diving = true; clearInterval(alone); moving().forEach(a => a.updatePlaybackRate(.001)); root.classList.replace('wait', 'open');      // the world stays still until he is in the air, also in the moment before he jumps
+  root.setAttribute('aria-label', 'Loading'); ambient(); later(() => dive(size()), 350); later(root.fly, mid ? 2400 : 4400); later(() => { flown = true; diving = false; if (!mid) barAt = performance.now(); if (!mid || p < .985) root.classList.add('bar'); }, mid ? 3000 : 5200); };
 let sec = 0; const alone = setInterval(() => { if (!document.hidden && !root.matches('.stuck') && ++sec > 11) jump(); }, 1000); end.signal.addEventListener('abort', () => clearInterval(alone)); if (quick) { clearInterval(alone); root.classList.add('bar'); root.fly(); } extras();
 
 /* ---------- second tap: the plane flies off, a wave comes up, and behind it you sit in your seat ---------- */

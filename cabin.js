@@ -746,6 +746,7 @@ function buildCabin() {
   }
   function frame(ms) {
     if (cabin.away) cabin.away(ms / 1000); if (cabin.away && !(shot && cabin.ready)) { last = ms; return requestAnimationFrame(frame); }      // you are in the shop: nothing is drawn here
+    if (intro.on && intro.jumping?.()) return requestAnimationFrame(frame);      // the jump on the start screen has the graphics card for itself, the loading bar comes right after it
     if (!cabin.ready && !warm(ms)) return requestAnimationFrame(frame);
     if (intro.on && frames > 7) { intro.ready(); last = ms; return requestAnimationFrame(frame); }      // still behind the start screen: a few pictures to get everything onto the graphics card, then it waits
     if (frames && !shot && ms - last < 780 / pace()) return requestAnimationFrame(frame);

@@ -103,6 +103,7 @@ function askMove(id) {
 /* the account ID: hidden until you press the button five times. It gets you back into your account on another device */
 let idTaps = 0, idShown = '';
 function showId() {
+  if ($('popSettings').hidden) { lagTaps = 0; $('lagBox').hidden = true; }
   const on = !!Net.tools && ['on', 'new'].includes(Net.state), mine = onBoard(); if ($('popSettings').hidden || idShown && (!mine || idShown.slice(0, 20) !== Net.pid)) { idShown = ''; idTaps = 0; } $('idBox').hidden = !on; $('pickId').hidden = !Net.tools; $('idMine').hidden = $('idNew').hidden = !mine; const v = idShown || '•'.repeat(24); if ($('idText').value !== v) $('idText').value = v;
   put('idShow', idShown ? copied === idShown ? 'Copied' : 'Copy ID' : idTaps ? `${5 - idTaps} more` : 'Press 5 times'); put('idUse', mine ? 'Use another ID' : 'Use my account ID');
 }
@@ -113,6 +114,12 @@ function askId() {
   sure('Use an account ID', onBoard() ? `You leave the account ${S.name} on this device. Copy its ID first if you want to come back to it.` : 'Paste the ID from your other device.', 'Use it', async () => { const wrong = await Net.claim(i.value.trim()); if (wrong && $('pick').open) return put('pickError', wrong); S.msg = wrong || 'You\'re back in your account.'; render(); }, i); i.focus();
 }
 $('idUse').addEventListener('click', askId); $('pickId').addEventListener('click', askId);
+
+/* the start log, see first.js. Five presses on the title of the settings show it; where those open the box for a code instead, the word lag in that box does */
+let lagTaps = 0;
+function showLag() { const gl = $('cabin').getContext('webgl2') || $('cabin').getContext('webgl'), x = gl?.getExtension('WEBGL_debug_renderer_info'); $('lagText').value = LAG.text(gl ? gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : ''); put('lagCopy', 'Copy'); $('lagBox').hidden = false; }
+$('hSettings').addEventListener('click', () => { if (++lagTaps === 5 && (!$('codeBox') || Net.state === 'on' || Net.owner)) showLag(); });
+$('lagCopy').addEventListener('click', () => copy('lagText', $('lagText').value, 'lagCopy'));
 
 /* the invite codes. Flying with friends is hidden until somebody put in a code: without one this is a timer for you alone. That only keeps it out of sight, the server checks the code.
    Press the title of the settings five times for the field. The owner makes the codes, and before he is set in Firebase he finds his ID here */
@@ -128,7 +135,7 @@ $('newCode').addEventListener('click', async () => { const c = await Net.newCode
 $('copyId').addEventListener('click', () => copy('ownerId', $('ownerId').value, 'copyId'));
 $('hSettings').addEventListener('click', () => { if (Net.state === 'on' || Net.owner || ++titleTaps < 5) return; codeOn = true; showInvite(); });
 $('codeId').addEventListener('click', askId);
-$('codeBox').querySelector('form').addEventListener('submit', async e => { e.preventDefault(); const b = e.target.querySelector('button'); if (b.disabled || !$('code').value.trim()) return; b.disabled = true; put('codeError', ''); const wrong = await Net.enter($('code').value); b.disabled = false; if (wrong) put('codeError', wrong); else openPop(null); });
+$('codeBox').querySelector('form').addEventListener('submit', async e => { e.preventDefault(); const b = e.target.querySelector('button'); if (b.disabled || !$('code').value.trim()) return; if ($('code').value.trim().toLowerCase() === 'lag') { $('code').value = ''; return showLag(); } b.disabled = true; put('codeError', ''); const wrong = await Net.enter($('code').value); b.disabled = false; if (wrong) put('codeError', wrong); else openPop(null); });
 
 /* a rose, only from the owner. He carries it until both are on a break, then the other one decides */
 const holding = () => Object.values(Net.gifts || {}).some(g => g.a === 0 && fresh(g.n - Net.skew, Date.now())), mine4 = () => Net.gift?.a === 1 ? rose(Net.gift.n - Net.skew, Date.now()) : '';

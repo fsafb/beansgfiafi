@@ -11,7 +11,7 @@
 <meta property="og:title" content="Bean Air">
 <meta property="og:description" content="A study timer in a cute little plane.">
 <link rel="icon" href="icon.png">
-<script src="first.js?v=b4b6a3e4"></script>
+<script src="first.js?v=def9cd45"></script>
 <link rel="stylesheet" href="start.css?v=6e6d9818">
 <link rel="preload" href="fonts/baloo-2-800.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -134,6 +134,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
 .btns2{display:flex;gap:8px;padding-bottom:12px}
 .copy{display:flex;gap:8px;margin:8px 0}
 .copy input{flex:1;min-width:0}
+#lagText{display:block;width:100%;height:200px;margin:8px 0;background:var(--field);color:inherit;border:2px solid var(--edge);border-radius:10px;padding:8px;font:500 12px/1.5 ui-monospace,Consolas,monospace;white-space:pre;resize:none;user-select:text;-webkit-user-select:text}
 .mid{width:150px;background:var(--field);border:2px solid var(--edge);border-radius:10px;padding:5px 8px}
 #pick input{background:#fff;color:#28304e;border-color:#aab4d0;padding:8px 10px}
 #pick button{border:0;border-radius:10px;padding:10px 16px;background:#28304e;color:#fff;font-weight:800}
@@ -170,6 +171,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
   </div>
   <section id="popSettings" class="sheet" aria-labelledby="hSettings" hidden>
     <header><h2 id="hSettings">Settings</h2><button type="button" class="plain" data-close>Close</button></header>
+    <div id="lagBox" hidden><h3 id="hLag">Start log</h3><textarea id="lagText" readonly spellcheck="false" aria-labelledby="hLag"></textarea><button type="button" class="plain" id="lagCopy">Copy</button></div>
     <div id="ownerBox" hidden><h3>Your ID</h3><p>Paste this into Firebase under "owner". Then reload this page.</p><div class="copy"><input id="ownerId" type="text" readonly aria-label="Your ID"><button type="button" class="plain" id="copyId">Copy ID</button></div></div>
     <div id="codeBox" hidden><h3 id="hCode">Code</h3><form class="copy"><input id="code" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-labelledby="hCode"><button class="plain">OK</button></form><p id="codeError" role="alert"></p><button type="button" class="plain" id="codeId">I have an account ID</button></div>
     <h3 id="namesHead">Username</h3>
@@ -327,7 +329,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
 <script src="you.js?v=159fbf83"></script>
 <script src="avatar.js?v=d1d6e2ba"></script>
 <script src="crowd.js?v=dc0bbfa7"></script>
-<script src="cabin.js?v=568f6c07"></script>
+<script src="cabin.js?v=44b413c1"></script>
 <script src="moments.js?v=96516755"></script>
 <script src="voices.js?v=f85f74cb"></script>
 <script src="sound.js?v=486823e8"></script>
@@ -335,6 +337,6 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--sign)}
 <script src="net.js?v=838926bb"></script>
 <script src="app.js?v=185ec5b0"></script>
 <script src="store.js?v=5e1355f2"></script>
-<script src="friends.js?v=301f3450"></script>
+<script src="friends.js?v=1983c391"></script>
 </body>
 </html>

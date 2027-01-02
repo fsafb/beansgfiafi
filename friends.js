@@ -9,8 +9,23 @@ function tellRoom() {                              // called after everything th
   if (!onBoard() || !Net.bank || Net.away) return;
   if (Net.online) { const more = S.beans - Net.bank.beans, off = S.phase === 'focus' && S.began !== S.flew; if (more > 0 || off) { if (off) S.flew = S.began; Net.book(Math.max(0, more), S.flights > Net.bank.flights, Math.max(0, S.mins - (Net.bank.mins || 0)), S.stars > (Net.bank.stars || 0)); } }
   const note = Net.people[Net.pid]; if (note && note.who !== S.who) Net.character(S.who); if (note && wearText(S.wear) !== wearText(note.wear) && wearText(S.wear) !== dressed) { dressed = wearText(S.wear); Net.dress(S.wear).then(() => { dressed = null; }); }
-  const v = {phase: S.phase, end: Math.round(S.endAt + Net.skew), brk: S.breakMin, over: S.over, paused: !!S.pausedAt, wave: waved && Math.round(waved + Net.skew)}, text = JSON.stringify(v); if (text !== told) { told = text; Net.seat(v); }
+  const tray = trayText(), v = {phase: S.phase, end: Math.round(S.endAt + Net.skew), brk: S.breakMin, over: S.over, paused: !!S.pausedAt, wave: waved && Math.round(waved + Net.skew), ...myKey && {seat: myKey, sat}, ...tray && {tray}}, text = JSON.stringify(v); if (text !== told) { told = text; Net.seat(v); }
   if (kept !== S.changed) { kept = S.changed; Net.keep(JSON.stringify(Object.fromEntries([...KEPT, 'changed'].map(k => [k, S[k]])))); }
+}
+/* what stands on your table, for the others: your snack, the little lamp (and if it is on), the bowl of beans and the dessert */
+const trayText = () => [cabin.snack?.(), S.desk && 'lamp', S.desk && S.lamp && 'lit', S.phase === 'break' && S.bowl > 0 && 'bowl', S.phase === 'break' && S.treat > 0 && 'treat'].filter(Boolean).join();
+/* seats (see freeSeat): myKey is the seat you have, sat is when you took it. Somebody who had it first keeps it and you move. You always see yourself on your own side of the aisle */
+let myKey = '', sat = 0; const seatsTaken = () => { const t = {}; for (const m of mates) if (m.seat) t[m.seat] = m; return t; }, SPOT = {window: 'at the window', middle: 'in the middle', aisle: 'at the aisle'};
+function takeSeat() {
+  if (!onBoard()) { myKey = ''; sat = 0; return; }
+  const t = seatsTaken(), first = t[myKey], lost = first && (first.sat < sat || first.sat === sat && first.id < Net.pid);
+  if (!myKey || lost) { const was = S.seat; myKey = freeSeat(was, t) || was + 0; sat = Math.round(Net.now()); S.seat = myKey.slice(0, -1); if (S.seat !== was) { S.msg = `${(t[was + myKey.slice(-1)] || first)?.name || 'Somebody'} has that seat. You sit ${SPOT[S.seat]} now.`; save(); showSettings(); if (S.view === 'me') cabin.setView?.(); } }
+  const side = myKey.slice(-1), full = {...t, [myKey]: true}; for (const m of mates) { if (!m.seat) { m.seat = freeSeat('window', full); full[m.seat] = m; } m.kind = m.seat.slice(0, -1); m.near = m.seat.slice(-1) === side; }      // somebody with an older version says no seat: they get a free one, on this screen only
+}
+function seatPicked() {                              // "My seat" in the settings: only a free one
+  if (!onBoard() || !myKey) return; const t = seatsTaken(), side = myKey.slice(-1), k = [0, side].map(q => S.seat + q).find(q => !t[q]);      // nobody moves across the aisle on their own, that side is only for when this one is full
+  if (!k) { S.msg = `${t[S.seat + side].name} sits there.`; S.seat = myKey.slice(0, -1); save(); showSettings(); return render(); }
+  myKey = k; sat = Math.round(Net.now()); takeSeat(); cabin.friends?.(mates); render();
 }
 function readRoom() {
   const was = mates, now = Date.now(), my = Net.gift, note = Net.people[Net.pid]; if (onBoard() && note) { if (S.name && S.name !== note.name) S.msg = `Your username is now ${note.name}.`; S.name = note.name; }
@@ -19,7 +34,7 @@ function readRoom() {
     const o = was.find(q => q.id === m.id); if (!o) { if (S.phase !== 'focus') S.msg = `${m.name} is on board.`; } else if (o.stage !== 'focus' && m.stage === 'focus' && S.phase === 'idle') S.msg = `${m.name} took off. You can join.`;
     if (m.wave && m.wave !== (o ? o.wave : 0) && now - m.wave < 15000) { cabin.wave?.(m.id); if (S.phase !== 'focus') S.msg = `${m.name} waves at you.`; }
   }
-  roseNews(); const key = l => l.map(m => m.id + m.name + m.who + wearText(m.wear) + m.stage + m.flower + m.dry).join(); if (key(was) !== key(mates)) cabin.friends?.(mates); else { for (const m of mates) Object.assign(was.find(q => q.id === m.id), m); mates = was; }
+  takeSeat(); roseNews(); const key = l => l.map(m => m.id + m.name + m.who + wearText(m.wear) + m.stage + m.flower + m.dry + m.seat + m.near + m.tray).join(); if (key(was) !== key(mates)) cabin.friends?.(mates); else { for (const m of mates) Object.assign(was.find(q => q.id === m.id), m); mates = was; }
   showAway(); askName(); showMates(); showNames(); showId(); showInvite(); render();
 }
 function showMates() {

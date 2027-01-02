@@ -189,10 +189,13 @@ const goodWho = w => typeof w === 'string' && /^[bg][0-7][0-8][0-9]$/.test(w), l
 const DAY = 24 * 60 * MIN, fresh = (at, now) => Number.isFinite(at) && at > now - DAY && at < now + MIN ? at : 0,      // an offered rose waits for a day
   rose = (at, now) => !Number.isFinite(at) || at > now + MIN || now - at >= 3 * DAY ? '' : now - at < 2 * DAY ? 'fresh' : 'dry';      // it stays fresh for 2 days and withered for one more. shortcut: counted from the moment it's given, not taken
 const tidy = name => String(name).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 16), plainName = n => /^[A-Za-z0-9_-]([A-Za-z0-9 _-]{0,14}[A-Za-z0-9_-])?$/.test(n);      /* plainName: what a new username may be, the same rule as on the server. No emojis, no other alphabets */
+/* one row for everybody on board: window0 middle0 aisle0 | aisle1 middle1 window1. A seat belongs to who chose it first, so every screen shows the same people next to each other */
+const SEATS = ['window', 'middle', 'aisle'], TRAY = ['water', 'tea', 'juice', 'cookie', 'lamp', 'lit', 'bowl', 'treat'], seatKey = v => typeof v === 'string' && /^(window|middle|aisle)[01]$/.test(v) ? v : '';
+function freeSeat(want, taken) { for (const side of [0, 1]) for (const k of [want, ...SEATS.filter(s => s !== want)]) if (!taken[k + side]) return k + side; return ''; }      // your kind of seat next to the others, else another one there, else across the aisle
 function readMate(id, d, now) {
   if (!d || d.v !== 1 || typeof d.name !== 'string') return null; const name = tidy(d.name); if (!name) return null;
   const end = Number.isFinite(d.end) ? d.end : 0, live = ['focus', 'break'].includes(d.phase) && end > now - MIN && end < now + 24 * 60 * MIN, stage = live ? d.phase : 'idle';
-  return {id: String(id), name, who: goodWho(d.who) ? d.who : STANDARD, wear: goodWear(d.wear), stage, end, brk: Math.min(60, Math.max(1, Math.round(+d.brk) || 5)), over: d.over === true, paused: d.paused === true, wave: Number.isFinite(d.wave) && d.wave <= now + 60000 ? d.wave : 0, flower: ''};
+  return {id: String(id), name, who: goodWho(d.who) ? d.who : STANDARD, wear: goodWear(d.wear), stage, end, brk: Math.min(60, Math.max(1, Math.round(+d.brk) || 5)), over: d.over === true, paused: d.paused === true, wave: Number.isFinite(d.wave) && d.wave <= now + 60000 ? d.wave : 0, flower: '', seat: seatKey(d.seat), sat: Number.isFinite(d.sat) ? d.sat : 0, tray: String(d.tray || '').split(',').filter((t, i, l) => TRAY.includes(t) && l.indexOf(t) === i).join()};      // tray: what stands on their table
 }
 const canJoin = (s, m, now) => s.phase === 'idle' && m.stage === 'focus' && !m.over && !m.paused && m.end - now > MIN;
 function joinFlight(s, m, now) { if (!canJoin(s, m, now)) return false; takeOff(s, now); s.round = s.rounds; s.endAt = m.end; s.once = m.brk; s.msg = `You fly with ${m.name}. Same landing, same break.`; return true; }
@@ -292,7 +295,7 @@ $('subject').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.
 $('call').addEventListener('click', ring);
 /* settings: [label, {value: text}, what to do after a change] */
 const PICK = {
-  seat: ['My seat', {window: 'Window', middle: 'Middle', aisle: 'Aisle'}, () => S.view === 'me' ? cabin.setView() : cabin.friends?.()],
+  seat: ['My seat', {window: 'Window', middle: 'Middle', aisle: 'Aisle'}, () => { globalThis.seatPicked?.(); S.view === 'me' ? cabin.setView() : cabin.friends?.(); }],
   blind: ['Window blind', {open: 'Open', shut: 'Closed'}, () => { S.blind2 = S.blind; save(); cabin.blind?.(); }],      // the switch moves both of your windows, a tap on a window only that one (blind2 = the one ahead)
   screen: ['Your screen', {on: 'On', off: 'Off'}],
   light: ['Light', {auto: 'Auto', morning: 'Morning', day: 'Day', night: 'Evening', midnight: 'Midnight'}],

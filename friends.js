@@ -65,14 +65,14 @@ function askName() { const d = $('pick'); if (Net.state === 'new' && !d.open) { 
 addEventListener('boarded', askName); $('pick').addEventListener('cancel', e => e.preventDefault());
 $('pick').addEventListener('close', () => { if (Net.state === 'new') askName(); });
 $('pick').querySelector('form').addEventListener('submit', async e => {
-  e.preventDefault(); const b = e.target.querySelector('button'), name = tidy($('newName').value), say = t => put('pickError', t); if (!name) return; if (/[.$#/[\]]/.test(name)) return say('Please leave out . $ # / [ and ]');
+  e.preventDefault(); const b = e.target.querySelector('button'), name = tidy($('newName').value), say = t => put('pickError', t); if (!name) return; if (!plainName(name)) return say('Only English letters, numbers, spaces, - and _ please.');
   b.disabled = true; say(''); const wrong = await Net.join(name, S.who); b.disabled = false; if (/already used/.test(wrong)) { Net.state = 'guest'; S.msg = wrong; readRoom(); } else say(wrong);
 });
 function showNames() {
   const box = $('names'), any = onBoard(); $('namesHead').hidden = box.hidden = !any; if (!any || box.contains(document.activeElement)) return;
   if (!Net.owner) { const r = el('div'), t = el('span', S.name); r.className = 'row'; t.append(el('small', 'Ask the owner to change it.')); r.append(t); return box.replaceChildren(r); }
   const field = (label, value, type, change) => { const l = el('label'), i = el('input'); l.className = 'row'; i.type = type; if (type === 'text') i.maxLength = 16; else i.min = 0; i.className = 'mid'; i.autocomplete = 'off'; i.value = value; i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); }); i.addEventListener('change', () => change(i)); l.append(el('span', label), i); return l; };
-  const name = id => async i => { const n = tidy(i.value), ok = n && !/[.$#/[\]]/.test(n) && await Net.rename(id, n); if (!ok) { i.value = Net.people[id]?.name || ''; S.msg = 'This username is taken or has a character that doesn\'t work.'; render(); } };
+  const name = id => async i => { const n = tidy(i.value), ok = n && plainName(n) && await Net.rename(id, n); if (!ok) { i.value = Net.people[id]?.name || ''; S.msg = 'This username is taken or has a character that doesn\'t work.'; render(); } };
   const list = Object.entries(Net.people).filter(([id]) => id !== Net.pid).sort((a, b) => a[1].name.localeCompare(b[1].name));
   box.replaceChildren(field('You', S.name, 'text', name(Net.pid)), ...list.flatMap(([id, p]) => { if (!Net.tools) return [field(p.name, p.name, 'text', name(id))]; const d = el('div'); d.className = 'btns2'; d.append(button('Transfer data', () => askMove(id)), button('Kick out', () => askKick(id))); return [field(p.name, p.name, 'text', name(id)), d]; }));
 }

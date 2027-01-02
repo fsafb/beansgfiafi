@@ -188,7 +188,7 @@ const goodWho = w => typeof w === 'string' && /^[bg][0-7][0-8][0-9]$/.test(w), l
 /* friends. Everything they send is checked before it is used */
 const DAY = 24 * 60 * MIN, fresh = (at, now) => Number.isFinite(at) && at > now - DAY && at < now + MIN ? at : 0,      // an offered rose waits for a day
   rose = (at, now) => !Number.isFinite(at) || at > now + MIN || now - at >= 3 * DAY ? '' : now - at < 2 * DAY ? 'fresh' : 'dry';      // it stays fresh for 2 days and withered for one more. shortcut: counted from the moment it's given, not taken
-const tidy = name => String(name).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 16);
+const tidy = name => String(name).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 16), plainName = n => /^[A-Za-z0-9_-]([A-Za-z0-9 _-]{0,14}[A-Za-z0-9_-])?$/.test(n);      /* plainName: what a new username may be, the same rule as on the server. No emojis, no other alphabets */
 function readMate(id, d, now) {
   if (!d || d.v !== 1 || typeof d.name !== 'string') return null; const name = tidy(d.name); if (!name) return null;
   const end = Number.isFinite(d.end) ? d.end : 0, live = ['focus', 'break'].includes(d.phase) && end > now - MIN && end < now + 24 * 60 * MIN, stage = live ? d.phase : 'idle';
